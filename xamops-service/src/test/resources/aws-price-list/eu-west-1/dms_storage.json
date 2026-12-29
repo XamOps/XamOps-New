@@ -1,0 +1,88 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Single",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxVolumeSize": "6 TB",
+    "minVolumeSize": "50 GB",
+    "operation": "CreateDMSInstance",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storageMedia": "SSD",
+    "usagetype": "EU-DMS:GP2-Storage",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Replication Storage",
+   "sku": "6DYD6PD67WP5SM5F"
+  },
+  "terms": {
+   "OnDemand": {
+    "6DYD6PD67WP5SM5F.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6DYD6PD67WP5SM5F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.127 per GB-month of provisioned GP2 storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1270000000"
+       },
+       "rateCode": "6DYD6PD67WP5SM5F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6DYD6PD67WP5SM5F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Multiple",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "maxVolumeSize": "6 TB",
+    "minVolumeSize": "50 GB",
+    "operation": "CreateDMSInstance",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storageMedia": "SSD",
+    "usagetype": "EU-DMS:Multi-AZ-GP2-Storage",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Replication Storage",
+   "sku": "BUVB8P5E88J7CX3A"
+  },
+  "terms": {
+   "OnDemand": {
+    "BUVB8P5E88J7CX3A.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BUVB8P5E88J7CX3A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.254 per GB-month of provisioned GP2 storage for Multi-AZ deployments",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2540000000"
+       },
+       "rateCode": "BUVB8P5E88J7CX3A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "BUVB8P5E88J7CX3A",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

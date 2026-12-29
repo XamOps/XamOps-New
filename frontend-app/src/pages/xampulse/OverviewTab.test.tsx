@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { ATTENTION_PREVIEW, AttentionFeed, EstateStatus, KpiStrip, overviewStates } from './OverviewTab';
-import type { XpAttentionItem, XpOverview } from '../../types/xampulse';
+import { ATTENTION_PREVIEW, AttentionFeed, CHANGES_PER_PAGE, ChangedList, EstateStatus, KpiStrip, overviewStates } from './OverviewTab';
+import type { XpAttentionItem, XpChangeFeedItem, XpOverview } from '../../types/xampulse';
 
 vi.mock('../../hooks/xampulse/useViewContext', () => ({ useViewContext: () => ({ link: (path: string) => path }) }));
 afterEach(cleanup);
@@ -131,5 +131,59 @@ describe('KpiStrip status chips', () => {
     expect(screen.getByText('100 / 100')).toBeInTheDocument();
     expect(screen.getAllByText('Critical').length).toBeGreaterThan(0);
     expect(screen.queryByText('Healthy')).toBeNull();
+  });
+});
+
+describe('What changed', () => {
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const host = (i: number, minutesAgo: number): XpChangeFeedItem => ({
+    ts: at(minutesAgo), accountId: 1, origin: 'HOST', kind: 'RESTART', title: `Container restarted ${i}`, instanceId: `i-0abc1234def56789${i}`, source: 'AGENT',
+  });
+  const deploy: XpChangeFeedItem = {
+    ts: at(3), accountId: 1, origin: 'EXTERNAL', kind: 'DEPLOY', title: 'Deploy checkout-api v1.42', service: 'checkout-api', version: 'v1.42',
+    status: 'SUCCEEDED', source: 'DEPLOY_API', actor: 'github-actions', url: 'https://github.com/acme/shop/actions/runs/123', changeId: 'run-123',
+  };
+  const renderChanges = (items: XpChangeFeedItem[]) => render(<MemoryRouter><ChangedList items={items} accountName={() => 'XAMMER-UAT'} /></MemoryRouter>);
+  it('lists stored and host changes merged, newest first', () => {
+    renderChanges([host(1, 30), deploy, host(2, 1)]);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((r) => r.querySelector('.xp-timeline__title')?.textContent)).toEqual(['Container restarted 2', 'Deploy checkout-api v1.42', 'Container restarted 1']);
+    expect(within(rows[1]).getByText(/XAMMER-UAT · checkout-api v1.42 · github-actions · /)).toBeInTheDocument();
+  });
+  it('pages by five', () => {
+    renderChanges(Array.from({ length: 7 }, (_, i) => host(i, i + 1)));
+    expect(screen.getAllByRole('listitem')).toHaveLength(CHANGES_PER_PAGE);
+    expect(screen.getByText('1–5 of 7')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('6–7 of 7')).toBeInTheDocument();
+  });
+  it('links a host change to its host page', () => {
+    renderChanges([host(1, 5)]);
+    const link = screen.getByRole('link', { name: /Container restarted 1/ });
+    expect(link.getAttribute('href')).toContain('i-0abc1234def567891');
+  });
+  it("shows 'View run' only for stored changes with an https url", () => {
+    renderChanges([
+      deploy,
+      { ...deploy, changeId: 'plain', title: 'Deploy over http', url: 'http://ci.example.com/run/1' },
+      { ...deploy, changeId: 'js', title: 'Deploy with script url', url: 'javascript:alert(1)' },
+      { ...host(1, 5), url: 'https://example.com/host' },
+    ]);
+    const runs = screen.getAllByRole('link', { name: /View run/ });
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toHaveAttribute('href', 'https://github.com/acme/shop/actions/runs/123');
+    expect(runs[0]).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+  it('shows the empty state', () => {
+    renderChanges([]);
+    expect(screen.getByText('No recorded changes')).toBeInTheDocument();
+    expect(screen.getByText('No deploys, configuration changes or host changes were recorded in this range. Send deploy events from CI in Setup > Sources, or widen the time range.')).toBeInTheDocument();
+  });
+  it('never renders alerts or anomalies, which are not in the feed', () => {
+    renderChanges([deploy, host(1, 5)]);
+    expect(screen.queryByText(/Alert fired/)).toBeNull();
+    expect(screen.queryByText(/New ERROR pattern/)).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 });

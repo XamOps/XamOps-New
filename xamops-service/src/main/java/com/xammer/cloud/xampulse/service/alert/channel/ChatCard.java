@@ -157,8 +157,11 @@ final class ChatCard {
         }
         return b.toString();
     }
-    /** Change awareness (separate task) supplies this line; null = none. */
+    /**
+     * The "Recent change: ..." line the router attached to a FIRED alert (see RecentChangeLookup); null when there is
+     * none. Each channel escapes it for its own format.
+     */
     static String recentChangeLine(Notification n) {
-        return null;
+        return n.recentChange() == null || n.recentChange().isBlank() ? null : n.recentChange();
     }
 }

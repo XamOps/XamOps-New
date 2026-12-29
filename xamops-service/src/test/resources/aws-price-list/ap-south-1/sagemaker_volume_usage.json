@@ -1,0 +1,331 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Train:VolumeUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Train:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Training"
+   },
+   "productFamily": "Storage",
+   "sku": "4WDNWX8Q254QBGER"
+  },
+  "terms": {
+   "OnDemand": {
+    "4WDNWX8Q254QBGER.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4WDNWX8Q254QBGER.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.16 per GB-Mo of Training Job ML storage in ap-south-1",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1600000000"
+       },
+       "rateCode": "4WDNWX8Q254QBGER.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4WDNWX8Q254QBGER",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Notebk:VolumeUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Notebk:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Notebook"
+   },
+   "productFamily": "Storage",
+   "sku": "6RWZTNSFQ8T3XQYW"
+  },
+  "terms": {
+   "OnDemand": {
+    "6RWZTNSFQ8T3XQYW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6RWZTNSFQ8T3XQYW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.16 per GB-Mo of Notebook Instance ML storage in ap-south-1",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1600000000"
+       },
+       "rateCode": "6RWZTNSFQ8T3XQYW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6RWZTNSFQ8T3XQYW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Host:VolumeUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Host:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Hosting"
+   },
+   "productFamily": "Storage",
+   "sku": "93XSX4N42UT2TD3M"
+  },
+  "terms": {
+   "OnDemand": {
+    "93XSX4N42UT2TD3M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "93XSX4N42UT2TD3M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.16 per GB-Mo of Endpoint ML storage in ap-south-1",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1600000000"
+       },
+       "rateCode": "93XSX4N42UT2TD3M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "93XSX4N42UT2TD3M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "125 mb/sec",
+    "operation": "CreateVolume-Gp3",
+    "platoclassificationtype": "studio:volumeusage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Studio:VolumeUsage.gp3",
+    "volumeType": "general purpose-studio"
+   },
+   "productFamily": "Storage",
+   "sku": "DH5SQHYVEGQRZPJC"
+  },
+  "terms": {
+   "OnDemand": {
+    "DH5SQHYVEGQRZPJC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DH5SQHYVEGQRZPJC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.12768 per GB-Mo of provisioned ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1276800000"
+       },
+       "rateCode": "DH5SQHYVEGQRZPJC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DH5SQHYVEGQRZPJC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Processing:VolumeUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Processing:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Processing"
+   },
+   "productFamily": "Storage",
+   "sku": "HNHYVE69495FTQ9P"
+  },
+  "terms": {
+   "OnDemand": {
+    "HNHYVE69495FTQ9P.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HNHYVE69495FTQ9P.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.114 per GB-Mo of Processing ML storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1100000000"
+       },
+       "rateCode": "HNHYVE69495FTQ9P.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "HNHYVE69495FTQ9P",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "TrainDebugFreeTier:VolumeUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-TrainDebugFreeTier:VolumeUsage.gp2",
+    "volumeType": "General Purpose-TrainDebugFreeTier"
+   },
+   "productFamily": "Storage",
+   "sku": "HXNSF82KMNR5VF6J"
+  },
+  "terms": {
+   "OnDemand": {
+    "HXNSF82KMNR5VF6J.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HXNSF82KMNR5VF6J.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 for SageMaker Debugger Built-in Rule Volume",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "HXNSF82KMNR5VF6J.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "HXNSF82KMNR5VF6J",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "UnifiedStudio",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "125 mb/sec",
+    "operation": "CreateVolume-Gp3",
+    "platoclassificationtype": "studio:volumeusage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-UnifiedStudio:VolumeUsage.gp3",
+    "volumeType": "UnifiedStudio:VolumeUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "NAE9VY2V7KR5B2EG"
+  },
+  "terms": {
+   "OnDemand": {
+    "NAE9VY2V7KR5B2EG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NAE9VY2V7KR5B2EG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.12768 per GB per Month for UnifiedStudio:VolumeUsage.gp3 in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1276800000"
+       },
+       "rateCode": "NAE9VY2V7KR5B2EG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "NAE9VY2V7KR5B2EG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "maxThroughputvolume": "160 MB/sec",
+    "operation": "CreateVolume-Gp2",
+    "platoclassificationtype": "Processing_DW:VolumeUsage",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Processing_DW:VolumeUsage.gp2",
+    "volumeType": "General Purpose-Processing_DW"
+   },
+   "productFamily": "Storage",
+   "sku": "YHCDV3VEH88T9CGD"
+  },
+  "terms": {
+   "OnDemand": {
+    "YHCDV3VEH88T9CGD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YHCDV3VEH88T9CGD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.143 per GB-Mo of Data Wrangler ML storage in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1430000000"
+       },
+       "rateCode": "YHCDV3VEH88T9CGD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "YHCDV3VEH88T9CGD",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

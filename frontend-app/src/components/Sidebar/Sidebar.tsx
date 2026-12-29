@@ -22,6 +22,7 @@ import { XAMLENS_HOME, XAMLENS_SIDEBAR_TABS } from '../../constants/xamlensTabs'
 import { XAMPULSE_AREA_LABEL, visibleXamPulseNav } from '../../constants/xampulseNav';
 import { ClusterSectionsNav } from '../CloudK8s/shared/ClusterSectionsNav';
 import { useKytteAccessFor } from '../../hooks/useKytte';
+import AgentObservabilityNav from './AgentObservabilityNav';
 import clsx from 'clsx';
 
 // XamSecure nested entries come from the tab catalog rather than a copy kept in step by hand.
@@ -426,6 +427,7 @@ const Sidebar: React.FC = () => {
                         <NavItem href="/aiops/agent-observability" icon="fas fa-satellite-dish" label="Agent Observability"
                           isActive={location.pathname.startsWith('/aiops/agent-observability')}
                           tooltip="Xammer's agent traces, issues and detectors from Kytte" />
+                        <AgentObservabilityNav dark={theme === 'dark'} />
                       </SubNav>
                     )}
                   </>

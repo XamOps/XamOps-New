@@ -1,0 +1,149 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "EUW1-RabbitMQ-Single-InstanceUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "9ZJRU4FQNJHYKNGT"
+  },
+  "terms": {
+   "OnDemand": {
+    "9ZJRU4FQNJHYKNGT.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9ZJRU4FQNJHYKNGT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.t3.micro hour (or partial hour) running RabbitMQ in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0296400000"
+       },
+       "rateCode": "9ZJRU4FQNJHYKNGT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9ZJRU4FQNJHYKNGT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "EUW1-Multi-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "JD2NAG2KXNT2RYA4"
+  },
+  "terms": {
+   "OnDemand": {
+    "JD2NAG2KXNT2RYA4.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JD2NAG2KXNT2RYA4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "active-standby mq.t3.micro hour (or partial hour) running ActiveMQ in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0592800000"
+       },
+       "rateCode": "JD2NAG2KXNT2RYA4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JD2NAG2KXNT2RYA4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "EUW1-Single-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "W2GCAGDJUA4QUMWM"
+  },
+  "terms": {
+   "OnDemand": {
+    "W2GCAGDJUA4QUMWM.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W2GCAGDJUA4QUMWM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.t3.micro hour (or partial hour) running ActiveMQ in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0296400000"
+       },
+       "rateCode": "W2GCAGDJUA4QUMWM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "W2GCAGDJUA4QUMWM",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

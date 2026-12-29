@@ -39,14 +39,14 @@ class XamPulseMigrationFilesTest {
     }
 
     /**
-     * Fifteen XamPulse migrations, and no version that two files share. Ordering against other teams' migrations is not
+     * Sixteen XamPulse migrations, and no version that two files share. Ordering against other teams' migrations is not
      * checked: they land later with later dates (V20261130_1 came after XamPulse's V20261124_*), production runs Flyway
      * out of order, and an applied migration is never re-ordered. Two files with one version are the real failure: a
      * merge shows no conflict and Flyway is off locally, so only start-up on UAT would find it.
      */
     @Test
-    void fifteenXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
-        assertEquals(15, xamPulse().size());
+    void sixteenXamPulseMigrationsExistAndNoVersionIsUsedTwice() throws IOException {
+        assertEquals(16, xamPulse().size());
         Pattern versioned = Pattern.compile("^V([0-9._]+)__.+\\.sql$");
         java.util.Map<String, List<String>> byVersion = new java.util.TreeMap<>();
         try (Stream<Path> all = Files.list(DIR)) {
@@ -84,7 +84,7 @@ class XamPulseMigrationFilesTest {
                 assertTrue(idx.contains("IF NOT EXISTS"), idx);
             }
         }
-        assertEquals(18, tables, "all XamPulse tables are covered");
+        assertEquals(19, tables, "all XamPulse tables are covered");
     }
 
     @Test

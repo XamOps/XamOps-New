@@ -1,0 +1,106 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Single",
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "N/A",
+    "enhancedNetworkingSupported": "No",
+    "instanceFamily": "General purpose",
+    "instanceType": "t3.medium",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "CreateDMSInstance",
+    "physicalProcessor": "Intel Xeon Family",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "N/A",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storage": "EBS Only",
+    "usagetype": "InstanceUsg:dms.t3.medium",
+    "vcpu": "2"
+   },
+   "productFamily": "Replication Server",
+   "sku": "6C9V98X23AWXWUMW"
+  },
+  "terms": {
+   "OnDemand": {
+    "6C9V98X23AWXWUMW.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6C9V98X23AWXWUMW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0745 per On Demand DMS t3.medium Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0745000000"
+       },
+       "rateCode": "6C9V98X23AWXWUMW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6C9V98X23AWXWUMW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Multiple",
+    "clockSpeed": "2.5 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "N/A",
+    "enhancedNetworkingSupported": "No",
+    "instanceFamily": "General purpose",
+    "instanceType": "t3.medium",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "CreateDMSInstance",
+    "physicalProcessor": "Intel Xeon Family",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "N/A",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storage": "EBS Only",
+    "usagetype": "Multi-AZUsg:dms.t3.medium",
+    "vcpu": "2"
+   },
+   "productFamily": "Replication Server",
+   "sku": "GEEFZEJ3WSW2DYUS"
+  },
+  "terms": {
+   "OnDemand": {
+    "GEEFZEJ3WSW2DYUS.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GEEFZEJ3WSW2DYUS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.149 per On Demand DMS t3.medium Multi-AZ Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1490000000"
+       },
+       "rateCode": "GEEFZEJ3WSW2DYUS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GEEFZEJ3WSW2DYUS",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

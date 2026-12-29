@@ -1,0 +1,242 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN connections",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNConnections",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-ClientVPN-ConnectionHours"
+   },
+   "productFamily": null,
+   "sku": "6W863PP8UWFVXTJK"
+  },
+  "terms": {
+   "OnDemand": {
+    "6W863PP8UWFVXTJK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6W863PP8UWFVXTJK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Client VPN Connection Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "6W863PP8UWFVXTJK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "6W863PP8UWFVXTJK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VPN-concentrator-site-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Concentrator Sites"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "8ACEBZDFK3YSFY8G"
+  },
+  "terms": {
+   "OnDemand": {
+    "8ACEBZDFK3YSFY8G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8ACEBZDFK3YSFY8G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per hour for CreateVpnConnection in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "8ACEBZDFK3YSFY8G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8ACEBZDFK3YSFY8G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VPN-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Standard (1.25 Gbps)"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "95VZNVNT4UMDUCN4"
+  },
+  "terms": {
+   "OnDemand": {
+    "95VZNVNT4UMDUCN4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "95VZNVNT4UMDUCN4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per VPN Connection-Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "95VZNVNT4UMDUCN4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "95VZNVNT4UMDUCN4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN Endpoints",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNEndpoints",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-ClientVPN-EndpointHours"
+   },
+   "productFamily": null,
+   "sku": "H28U597Y3E9S7XTS"
+  },
+  "terms": {
+   "OnDemand": {
+    "H28U597Y3E9S7XTS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H28U597Y3E9S7XTS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.15 per Client VPN Endpoint Association Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1500000000"
+       },
+       "rateCode": "H28U597Y3E9S7XTS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "H28U597Y3E9S7XTS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConcentrator",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VPN-concentrator-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Concentrator"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "RS32EAHGCWVUYNSQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "RS32EAHGCWVUYNSQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RS32EAHGCWVUYNSQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.95 per hour for CreateVpnConcentrator in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.9500000000"
+       },
+       "rateCode": "RS32EAHGCWVUYNSQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RS32EAHGCWVUYNSQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-VPN-large-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Large (5 Gbps)"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "YX2V7D7B5BQRWNQV"
+  },
+  "terms": {
+   "OnDemand": {
+    "YX2V7D7B5BQRWNQV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YX2V7D7B5BQRWNQV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.60 per hour for CreateVpnConnection in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6000000000"
+       },
+       "rateCode": "YX2V7D7B5BQRWNQV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YX2V7D7B5BQRWNQV",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

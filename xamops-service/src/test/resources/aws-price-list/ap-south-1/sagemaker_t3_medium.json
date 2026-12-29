@@ -1,0 +1,709 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "Studio-Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Notebook",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "N/A",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-Studio:KernelGateway-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "3NUT46WZ99QY9RNA"
+  },
+  "terms": {
+   "OnDemand": {
+    "3NUT46WZ99QY9RNA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3NUT46WZ99QY9RNA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per Studio-Notebook ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "3NUT46WZ99QY9RNA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3NUT46WZ99QY9RNA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Cluster",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "up to 5 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Cluster",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Cluster:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "4P9EMMK62DBZMJ2A"
+  },
+  "terms": {
+   "OnDemand": {
+    "4P9EMMK62DBZMJ2A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4P9EMMK62DBZMJ2A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per Hrs for Cluster:ml.t3.medium in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "4P9EMMK62DBZMJ2A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4P9EMMK62DBZMJ2A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster-Reserved",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Cluster",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "up to 5 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Cluster-Reserved",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "usagetype": "APS3-Cluster:ml.t3.medium-Reserved",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "6D93VVSS5X87AA3M"
+  },
+  "terms": {
+   "OnDemand": {
+    "6D93VVSS5X87AA3M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6D93VVSS5X87AA3M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per Hrs for Cluster:ml.t3.medium-Reserved in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "6D93VVSS5X87AA3M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6D93VVSS5X87AA3M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Hosting",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Hosting",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Hosting",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-Host:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "76H9VP5ZGYYGPTXB"
+  },
+  "terms": {
+   "OnDemand": {
+    "76H9VP5ZGYYGPTXB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "76H9VP5ZGYYGPTXB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05376 per hour for Hosting ml.t3.medium in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0537600000"
+       },
+       "rateCode": "76H9VP5ZGYYGPTXB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "76H9VP5ZGYYGPTXB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RServer",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RServer",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RServer",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-RStudio:RServer-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "A3WYVND9BTVGRMJT"
+  },
+  "terms": {
+   "OnDemand": {
+    "A3WYVND9BTVGRMJT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A3WYVND9BTVGRMJT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per RStudio:RServer ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "A3WYVND9BTVGRMJT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "A3WYVND9BTVGRMJT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Training-Debug-Free-Tier",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-TrainDebugFreeTier",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "TrainDebugFreeTier",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-TrainDebugFreeTier:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "BDJGWQY9BQG6QVW7"
+  },
+  "terms": {
+   "OnDemand": {
+    "BDJGWQY9BQG6QVW7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BDJGWQY9BQG6QVW7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 for SageMaker Debugger Built-in Rule Instance",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "BDJGWQY9BQG6QVW7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BDJGWQY9BQG6QVW7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSession",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RSession",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RSession",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-RStudio:RSession-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "K5J76V57BBHY6CWT"
+  },
+  "terms": {
+   "OnDemand": {
+    "K5J76V57BBHY6CWT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K5J76V57BBHY6CWT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per RStudio:RSession ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "K5J76V57BBHY6CWT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "K5J76V57BBHY6CWT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "studio-jupyterlab",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Studio-JupyterLab",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-Studio:JupyterLab-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "K8RVGJK5JESNKRMF"
+  },
+  "terms": {
+   "OnDemand": {
+    "K8RVGJK5JESNKRMF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K8RVGJK5JESNKRMF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per JupyterLab ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "K8RVGJK5JESNKRMF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "K8RVGJK5JESNKRMF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Processing",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Processing",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Processing",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-Processing:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "NAPU2K3R2WZ3K8FT"
+  },
+  "terms": {
+   "OnDemand": {
+    "NAPU2K3R2WZ3K8FT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NAPU2K3R2WZ3K8FT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per Processing ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "NAPU2K3R2WZ3K8FT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NAPU2K3R2WZ3K8FT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Notebook",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gpbs",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-Notebk:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "PDM95E3MK3AK875G"
+  },
+  "terms": {
+   "OnDemand": {
+    "PDM95E3MK3AK875G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PDM95E3MK3AK875G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per Notebook ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "PDM95E3MK3AK875G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PDM95E3MK3AK875G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "AsyncInf",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-asyncinf",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "AsyncInf",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-AsyncInf:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "PSTKMCX32PF77NHT"
+  },
+  "terms": {
+   "OnDemand": {
+    "PSTKMCX32PF77NHT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PSTKMCX32PF77NHT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05376 per hour for AsyncInf ml.t3.medium in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0537600000"
+       },
+       "rateCode": "PSTKMCX32PF77NHT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PSTKMCX32PF77NHT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSessionGateway",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RSessionGateway",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RSessionGateway",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-RStudio:RSessionGateway-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "UU56BM33XBFY7E9G"
+  },
+  "terms": {
+   "OnDemand": {
+    "UU56BM33XBFY7E9G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UU56BM33XBFY7E9G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per RStudio:RSessionGateway ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "UU56BM33XBFY7E9G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UU56BM33XBFY7E9G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "studio-codeeditor",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "studio-codeeditor",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS3-Studio:CodeEditor-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "ZUBQE668Q5T8TFN6"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZUBQE668Q5T8TFN6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZUBQE668Q5T8TFN6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per CodeEditor ml.t3.medium hour in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "ZUBQE668Q5T8TFN6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZUBQE668Q5T8TFN6",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

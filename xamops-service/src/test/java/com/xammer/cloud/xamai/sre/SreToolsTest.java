@@ -27,6 +27,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.data.domain.PageImpl;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -337,5 +338,90 @@ class SreToolsTest {
         for (String staff : List.of("ROLE_SUPER_ADMIN", "ROLE_BILLOPS_ADMIN")) {
             assertTrue(handler.run(viewer(99L, staff), Map.of()).contains("client seven cause"), staff);
         }
+    }
+    // ─── get_recent_changes ───────────────────────────────────────
+    private static com.xammer.cloud.xampulse.service.insight.WhatChangedService.RankedChange ranked(int i, String title) {
+        var c = new com.xammer.cloud.xampulse.dto.ChangeEvent("chg-" + i, ACCOUNT, OPENED.minusSeconds(600L + i),
+                "DEPLOY_API", "DEPLOY", "SUCCEEDED", title, "checkout-api", "prod", "v1.4" + i,
+                "3f9c2ab0123456789abcdef", "acme/shop", "alice@example.com", "eu-west-1", List.of("i-web-1"),
+                "https://github.com/acme/shop/actions/runs/" + i, "{\"pipeline\":\"main\"}");
+        return new com.xammer.cloud.xampulse.service.insight.WhatChangedService.RankedChange(c, 0.82345, 0.9, 1.0, 0.85,
+                0.0, "SERVICE", false, false, 10, "Deployed 10 min before the first alert, on the same service");
+    }
+    private com.xammer.cloud.xampulse.service.change.ChangeRankingService changesReturning(int n, String title) {
+        var svc = mock(com.xammer.cloud.xampulse.service.change.ChangeRankingService.class);
+        when(svc.lookback()).thenReturn(Duration.ofMinutes(120));
+        List<com.xammer.cloud.xampulse.service.insight.WhatChangedService.RankedChange> rows = new ArrayList<>();
+        for (int i = 0; i < n; i++) rows.add(ranked(i, title));
+        when(svc.rankForAccount(any(), anyList(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(new com.xammer.cloud.xampulse.service.change.ChangeRankingService.IncidentChanges(
+                        OPENED, OPENED.minusSeconds(7200), OPENED.plusSeconds(300), n, rows));
+        return svc;
+    }
+    @Test
+    void recentChangesIsListedOnlyWhenChangeRankingIsWired() {
+        assertFalse(tools.forIncident(incident, NOW).find("get_recent_changes").isPresent());
+        tools.setChanges(changesReturning(0, "t"));
+        assertTrue(tools.forIncident(incident, NOW).find("get_recent_changes").isPresent());
+    }
+    @Test
+    void recentChangesDescriptionStatesTheConfiguredLookback() {
+        var svc = changesReturning(0, "t");
+        tools.setChanges(svc);
+        assertTrue(description("get_recent_changes").contains("in the 2 hours before it opened"));
+        when(svc.lookback()).thenReturn(Duration.ofMinutes(90));
+        assertTrue(description("get_recent_changes").contains("in the 90 minutes before it opened"));
+        when(svc.lookback()).thenReturn(Duration.ofMinutes(60));
+        assertTrue(description("get_recent_changes").contains("in the 1 hour before it opened"));
+    }
+    private String description(String tool) {
+        return tools.forIncident(incident, NOW).specs().stream().filter(s -> s.name().equals(tool)).findFirst().orElseThrow()
+                .description();
+    }
+    @Test
+    @SuppressWarnings("unchecked")
+    void recentChangesTakesNoArguments() {
+        tools.setChanges(changesReturning(0, "t"));
+        var spec = tools.forIncident(incident, NOW).specs().stream()
+                .filter(s -> s.name().equals("get_recent_changes")).findFirst().orElseThrow();
+        assertTrue(((Map<String, Object>) spec.parametersSchema().get("properties")).isEmpty());
+    }
+    @Test
+    @SuppressWarnings("unchecked")
+    void recentChangesReadsOnlyTheIncidentsStoredAccountHostsAndOpenedTime() throws Exception {
+        var svc = changesReturning(1, "Deploy checkout-api v1.42");
+        tools.setChanges(svc);
+        run(tools.forIncident(incident, NOW), "get_recent_changes", Map.of("accountId", 999L));
+        ArgumentCaptor<Long> account = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<List<String>> hosts = ArgumentCaptor.forClass(List.class);
+        verify(svc).rankForAccount(account.capture(), hosts.capture(), eq(OPENED), eq(NOW), eq(7L), eq(SreTools.MAX_CHANGES));
+        assertEquals(List.of(ACCOUNT), account.getAllValues());
+        assertEquals(List.of("i-web-1"), hosts.getValue());
+    }
+    @Test
+    void recentChangesIsCappedAndNeverCarriesActorUrlOrDetail() throws Exception {
+        tools.setChanges(changesReturning(8, "x".repeat(500)));
+        String out = run(tools.forIncident(incident, NOW), "get_recent_changes", Map.of());
+        var node = mapper.readTree(out);
+        assertEquals(SreTools.MAX_CHANGES, node.path("changes").size());
+        assertEquals(8, node.path("considered").asInt());
+        var first = node.path("changes").get(0);
+        for (String banned : List.of("actor", "url", "detail", "repo", "resources")) {
+            assertFalse(first.has(banned), banned);
+        }
+        assertFalse(out.contains("alice@example.com"), out);
+        assertFalse(out.contains("github.com"), out);
+        assertFalse(out.contains("pipeline"), out);
+        assertEquals(203, first.path("title").asText().length());
+        assertEquals("3f9c2ab01234", first.path("commitSha").asText());
+        assertEquals(0.82, first.path("score").asDouble());
+        assertEquals("chg-0", first.path("changeId").asText());
+        assertEquals("Deployed 10 min before the first alert, on the same service", first.path("reason").asText());
+    }
+    @Test
+    void recentChangesExplainsAnEmptyWindow() throws Exception {
+        tools.setChanges(changesReturning(0, "t"));
+        String out = run(tools.forIncident(incident, NOW), "get_recent_changes", Map.of());
+        assertThat(out).contains("no recorded changes in this window");
     }
 }

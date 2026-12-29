@@ -7,7 +7,7 @@ import type {
   XpAccountRef, XpAlertRule, XpChange, XpDiskFleet, XpPredefinedAlert, XpRecipientCandidate, XpChannel, XpConnections, XpContainerCosts, XpContainerDisk, XpContainerMemory, XpContainerProcesses, XpContainerRequests, XpContainerRow, XpContainerSummary, XpForecast, XpHostDisk, XpHostDiskPerf, XpHostJvms, XpHostLimits, XpHostMemory, XpHostNetHealth, XpHostRow, XpHostSummary, XpIncident, XpInsight,
   XpLogFacetsResponse, XpLogHistogramResponse, XpLogNoise, XpExplain, XpLogPatternsResponse, XpLogSearchResponse, XpMetricCatalogEntry,
   XpMetricQueryRequest, XpMetricQueryResponse, XpOverview, XpPage, XpProcessRow, XpScope, XpSilence, XpStatus,
-  XpTrustPanel, XpUsage, XpSetupOverview, XpAzureSetup, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
+  XpTrustPanel, XpUsage, XpSetupOverview, XpAzureSetup, XpInstanceCandidate, XpBucketCandidate, XpLogSource, XpAuditEntry, XpEvent, XpChangeFeedItem, XpInvestigation, XpExposure, XpCostPerf, XpInfrastructure,
   XpApmOverview, XpApmServiceDetail, XpApmOperationDetail, XpApmOperationKey, XpApmTrace, XpApmTraceQuery, XpApmTraceRow, XpApmPeerCalls, XpApmServiceCalls, XpApmTracedHost,
 } from '../../types/xampulse';
 
@@ -326,6 +326,12 @@ export function useContainers(accountIds: number[], params: ContainerListParams 
 export function useEvents(accountIds: number[], from: string, to: string): UseQueryResult<XpEvent[], XpApiError> {
   return useQuery<XpEvent[], XpApiError>({
     ...base, queryKey: ['xp', demoKey(), 'events', accountIds, from, to], enabled: accountIds.length > 0, queryFn: () => xampulseApi.events(accountIds, from, to),
+  });
+}
+/** Deploys, configuration changes and host changes for the Overview "What changed" card, newest first. */
+export function useChangeFeed(accountIds: number[], from: string, to: string): UseQueryResult<XpChangeFeedItem[], XpApiError> {
+  return useQuery<XpChangeFeedItem[], XpApiError>({
+    ...base, queryKey: ['xp', demoKey(), 'change-feed', accountIds, from, to], enabled: accountIds.length > 0, queryFn: () => xampulseApi.changeFeed(accountIds, from, to),
   });
 }
 

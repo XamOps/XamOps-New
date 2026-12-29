@@ -12,3 +12,13 @@ named after those services. Their filters keep the look-alike products a query m
 extended support, SageMaker training and notebook hours, the EC2 capacity-reservation rows, Network Firewall
 secondary and internet-gateway endpoints, and the other VPC endpoint and Transit Gateway attachment types.
 MemoryDB has no products in Hyderabad.
+
+The Tier 2 waste checks' prices (Amazon MQ, DMS, FSx, Transfer Family, Client VPN, Site-to-Site VPN, EC2
+Dedicated Hosts, Bedrock Provisioned Throughput, SageMaker notebooks, Lightsail and WorkSpaces) were
+recorded the same way on the same day, in the files named after those services. Their filters keep the
+look-alikes too: Amazon MQ cross-region replication brokers, DMS Multi-AZ rows, every FSx deployment and
+storage tier, Transfer Family's other protocols and connectors, Bedrock's commitment terms and custom-model
+rows, SageMaker's training and hosting hours and volumes, Lightsail's other bundles and WorkSpaces' other
+licences and running modes. Global Accelerator's fixed fee has no region: global/ holds it, recorded
+without a region filter. Hyderabad has no Lightsail or WorkSpaces products, and only us-east-1 of these
+four regions lists Bedrock Provisioned Throughput. In Ireland Amazon MQ's usage types start EUW1-, not EU-.

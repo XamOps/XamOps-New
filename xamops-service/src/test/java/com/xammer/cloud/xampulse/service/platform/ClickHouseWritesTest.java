@@ -82,6 +82,24 @@ class ClickHouseWritesTest {
     }
 
     @Test
+    void changesMayBeWrittenWithExactlyTheirColumns() throws Exception {
+        Recorder rec = new Recorder();
+        JdbcClickHouseWrites w = writesOver(rec);
+        List<String> cols = List.of("tenant_id", "change_id", "ts", "received_at", "source", "category", "status", "title", "service",
+                "environment", "version", "commit_sha", "repo", "actor", "region", "resources", "url", "detail");
+        List<Object> row = new ArrayList<>(List.of(7L, "c-1", Timestamp.from(java.time.Instant.EPOCH), Timestamp.from(java.time.Instant.EPOCH),
+                "DEPLOY_API", "DEPLOY", "SUCCEEDED", "t", "api", "prod", "v1", "abcdef1", "acme/shop", "ci", "us-east-1"));
+        row.add(new String[]{"i-1"});
+        row.add("https://ci.example.com/1");
+        row.add("");
+        w.insert("xp_changes", cols, List.of(row));
+        assertTrue(rec.sql.startsWith("INSERT INTO xp_changes (tenant_id, change_id, ts, received_at, source,"));
+        assertEquals(18, rec.boundValues.size());
+        assertThrows(IllegalArgumentException.class,
+                () -> w.insert("xp_changes", List.of("tenant_id", "secret"), List.of(List.of(1L, "x"))));
+    }
+
+    @Test
     void emptyRowsIsANoOp() throws Exception {
         Recorder rec = new Recorder();
         JdbcClickHouseWrites w = writesOver(rec);

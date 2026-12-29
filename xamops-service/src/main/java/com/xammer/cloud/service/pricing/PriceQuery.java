@@ -18,11 +18,14 @@ import java.util.Objects;
  * so two queries that would select different products never share a stored price.
  *
  * @param serviceCode     Price List service code, e.g. {@code AmazonEC2}
- * @param regionCode      AWS region id, e.g. {@code ap-south-2}
+ * @param regionCode      AWS region id, e.g. {@code ap-south-2}, or {@link #GLOBAL} for a product AWS
+ *                        lists with no region (the Global Accelerator fixed fee)
  * @param filters         server-side filters besides the region, in any order
  * @param exclusions      products to drop after the server returns them: any product whose attribute
  *                        equals the value. RDS Custom, for one, shares usage types with plain RDS.
- * @param usageTypeSuffix the usage type without its region prefix, e.g. {@code NatGateway-Hours}
+ * @param usageTypeSuffix the usage type without its region prefix, e.g. {@code NatGateway-Hours}, or
+ *                        {@link #ANY_USAGE_TYPE} where AWS's usage codes carry no meaning (WorkSpaces'
+ *                        {@code AW-HW-1}): the filters alone must then name the product
  * @param unit            the price dimension's unit, e.g. {@code GB-Mo}; spellings AWS uses for the
  *                        same unit ({@code GB-month}, {@code Hours}) are accepted, see {@link PriceSelector}
  */
@@ -31,6 +34,20 @@ public record PriceQuery(String serviceCode, String regionCode, List<Filter> fil
 
     /** Longest {@link #key()} the catalog table can hold. */
     public static final int MAX_KEY_LENGTH = 512;
+
+    /**
+     * The region of a product AWS lists for no region: its {@code regionCode} is empty and its usage
+     * type has no region prefix. No region filter is sent, and the refresh job seeds no regional prices
+     * for it.
+     */
+    public static final String GLOBAL = "global";
+
+    /**
+     * Any usage type of the region: for products whose usage codes are opaque, so the filters pick the
+     * product by its attributes. {@link PriceSelector} still answers AMBIGUOUS when more than one product
+     * is left at different prices.
+     */
+    public static final String ANY_USAGE_TYPE = "*";
 
     /** Filter types the Price List API accepts that this catalog uses. */
     public enum FilterType { TERM_MATCH, CONTAINS }
@@ -86,6 +103,11 @@ public record PriceQuery(String serviceCode, String regionCode, List<Filter> fil
     public static PriceQuery of(String serviceCode, String regionCode, List<Filter> filters, String usageTypeSuffix,
                                 String unit) {
         return new PriceQuery(serviceCode, regionCode, filters, List.of(), usageTypeSuffix, unit);
+    }
+
+    /** Whether this is a {@link #GLOBAL} product. */
+    public boolean global() {
+        return GLOBAL.equals(regionCode);
     }
 
     /** The identity this price is stored under. */

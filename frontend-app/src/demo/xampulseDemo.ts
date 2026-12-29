@@ -8,7 +8,7 @@
 import { XpApiError } from '../api/xampulseErrors';
 import { apmAwsCalls, apmHosts, apmOperation, apmOverview, apmPeerCalls, apmService, apmServiceCalls, apmServicePlaces, apmTrace, apmTraces } from './xampulseApmDemo';
 import type {
-  XpAccountRef, XpAlertRule, XpAttentionItem, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
+  XpAccountRef, XpAlertRule, XpAttentionItem, XpChangeFeedItem, XpChangeToken, XpLogNoise, XpLogNoiseFinding, XpInfraConnection, XpInfraProcess, XpInfraRelation, XpInfraResource, XpInfrastructure, XpBucketCandidate, XpChange, XpChannel, XpChecklistCheck, XpContainerRow, XpContainerSummary, XpEvent,
   XpForecast, XpHealth, XpDiskFilesystem, XpHostDisk, XpHostJvms, XpHostLimits, XpHostMemory, XpHostRow, XpMemoryOwner, XpJvm, XpJvmPoint, XpHostSummary, XpIncident, XpInsight, XpInstanceCandidate, XpLane, XpLimitFinding, XpLimitSignal, XpLogRow,
   XpLogSource, XpMetricCatalogEntry, XpMetricQueryRequest, XpMetricQueryResponse, XpMetricSeries, XpOverview,
   XpProcessRow, XpSeverity, XpSetupOverview, XpSilence, XpTrustPanel, XpUsage, XpScope, XpLogSearchRequest,
@@ -1262,6 +1262,18 @@ function eventsFor(from: number, to: number): XpEvent[] {
   return all.filter((e) => { const t = Date.parse(e.ts); return t >= from && t <= to; });
 }
 
+function changeFeedFor(from: number, to: number): XpChangeFeedItem[] {
+  const now = nowMs();
+  const all: XpChangeFeedItem[] = [
+    { ts: iso(now - 12 * MIN), accountId: ACCOUNT_ID, origin: 'EXTERNAL', kind: 'DEPLOY', title: 'Deploy checkout-api v1.42 to prod', instanceId: 'i-demo0005', service: 'checkout-api', version: 'v1.42', status: 'SUCCEEDED', source: 'DEPLOY_API', actor: 'github-actions', url: 'https://github.com/acme/shop/actions/runs/123', changeId: 'demo-run-123' },
+    { ts: iso(now - 30 * MIN), accountId: ACCOUNT_ID, origin: 'HOST', kind: 'RESTART', title: 'Container checkout-api restarted on demo-api-2', instanceId: 'i-demo0005', source: 'AGENT' },
+    { ts: iso(now - 95 * MIN), accountId: ACCOUNT_ID, origin: 'EXTERNAL', kind: 'CONFIG', title: 'Raised checkout-api connection pool to 50', service: 'checkout-api', status: 'SUCCEEDED', source: 'DEPLOY_API', actor: 'ops@xamops.example', changeId: 'demo-config-7' },
+    { ts: iso(now - 3 * 3_600_000), accountId: ACCOUNT_ID, origin: 'HOST', kind: 'DEPLOY', title: 'New image for api on demo-api-1', instanceId: 'i-demo0004', source: 'AGENT' },
+    { ts: iso(now - 5 * 3_600_000), accountId: ACCOUNT_ID, origin: 'HOST', kind: 'EC2_STATE', title: 'demo-web-3 restarted', instanceId: 'i-demo0003', source: 'PLATFORM' },
+  ];
+  return all.filter((e) => { const t = Date.parse(e.ts); return t >= from && t <= to; });
+}
+
 let DEMO_INCIDENT: XpIncident | null = null;
 function incidents(): XpIncident[] {
   if (!DEMO_INCIDENT) {
@@ -1544,6 +1556,7 @@ const TRUST: XpTrustPanel = {
   templateSha256: 'demo-0000000000000000000000000000000000000000000000000000000000000000',
 };
 
+const CHANGE_TOKENS: XpChangeToken[] = [{ id: 1, accountId: ACCOUNT_ID, name: 'DEMO GitHub Actions', prefix: 'demo1a2b', createdAt: iso(nowMs() - 6 * 86_400_000), createdBy: 'demo@xamops.example', lastUsedAt: iso(nowMs() - 2 * 3_600_000) }];
 const CHANNELS: XpChannel[] = [{ id: 1, accountId: ACCOUNT_ID, kind: 'SLACK', name: 'DEMO #ops-alerts', configured: true, summary: 'hooks.slack.com/\u2026/\u2022\u2022\u2022\u2022' }];
 CHANNELS.push({ id: 2, accountId: ACCOUNT_ID, kind: 'EMAIL', name: 'DEMO alert emails', configured: true, summary: 'o\u2022\u2022\u2022@example.com' });
 const SOURCES: XpLogSource[] = [
@@ -1594,7 +1607,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     if (key === 'POST /logs/histogram') return { bucketSec: 60, buckets: [] } as T;
     if (key === 'POST /logs/facets') return { approx: false, facets: [] } as T;
     if (key === 'POST /logs/patterns') return { patterns: [] } as T;
-    if (key === 'GET /events') return [] as T;
+    if (key === 'GET /events' || key === 'GET /changes/feed') return [] as T;
     if (key === 'GET /insights/feed' || key === 'GET /insights/forecasts' || key === 'GET /alerts/rules' || key === 'GET /alerts/silences') return [] as T;
     if (key === 'POST /metrics/query') return { stepSec: 60, series: [], tookMs: 1 } as T;
   }
@@ -1854,6 +1867,7 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
       return CATALOG.filter((c) => c.name.includes(term)) as T;
     }
     case 'GET /events': return eventsFor(Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
+    case 'GET /changes/feed': return changeFeedFor(Date.parse(String(q.from)), Date.parse(String(q.to))) as T;
     case 'GET /usage': return usage() as T;
     case 'GET /insights/feed': return insights() as T;
     case 'GET /insights/forecasts': return forecasts() as T;
@@ -1881,6 +1895,8 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     }
     case 'GET /alerts/silences': return SILENCES as T;
     case 'POST /alerts/silences': return { ...b, id: 5 } as T;
+    case 'GET /change-tokens': return CHANGE_TOKENS as T;
+    case 'POST /change-tokens': { const t: XpChangeToken = { id: 10 + CHANGE_TOKENS.length, accountId: ACCOUNT_ID, name: String(b.name ?? 'Pipeline'), prefix: 'demo9z8y', createdAt: iso(nowMs()), createdBy: 'demo@xamops.example' }; CHANGE_TOKENS.unshift(t); return { ...t, token: 'xpc_demo_not_a_real_token_it_cannot_send_changes' } as T; }
     case 'GET /alerts/channels': return CHANNELS as T;
     case 'POST /alerts/channels': { const input = b as unknown as XpChannelInput; const ch: XpChannel = { id: 10 + CHANNELS.length, accountId: ACCOUNT_ID, kind: input.kind, name: input.name, configured: true, summary: input.kind === 'EMAIL' ? (input.config.to ?? []).join(', ') : 'demo' }; CHANNELS.push(ch); return (input.kind === 'WEBHOOK' ? { ...ch, signingSecret: 'demo-secret-not-used' } : ch) as T; }
     case 'GET /audit': return { items: [{ ts: iso(nowMs() - 2 * 3_600_000), userId: 1, accountId: ACCOUNT_ID, action: 'DEMO_VIEWED', target: 'DEMO' }], page: 0, size: 50, total: 1 } as T;
@@ -1893,6 +1909,11 @@ export async function demoRequest<T>(method: string, path: string, query?: Recor
     const next = { ...(b as unknown as XpAlertRule), id: Number(ruleUpdate[1]), version: (list[i]?.version ?? 1) + 1 };
     if (i >= 0) list[i] = next;
     return next as T;
+  }
+  if (method === 'DELETE' && path.startsWith('/change-tokens/')) {
+    const i = CHANGE_TOKENS.findIndex((t) => t.id === Number(path.slice('/change-tokens/'.length)));
+    if (i >= 0) CHANGE_TOKENS.splice(i, 1);
+    return {} as T;
   }
   if (method === 'DELETE' || key.endsWith('/test')) return {} as T;
   throw notFound();

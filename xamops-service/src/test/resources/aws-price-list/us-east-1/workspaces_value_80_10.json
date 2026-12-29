@@ -1,0 +1,2493 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Visual Studio 2022 Pro",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-VS-Pro-22-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "2BWEK65PQW23EVEE"
+  },
+  "terms": {
+   "OnDemand": {
+    "2BWEK65PQW23EVEE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2BWEK65PQW23EVEE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$48.51 per month License Included Value  WorkSpace (Software) - Visual Studio 2022 Pro",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "48.5100000000"
+       },
+       "rateCode": "2BWEK65PQW23EVEE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "2BWEK65PQW23EVEE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Ubuntu Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWU-5",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "2UKDBKUQGXHDQ4K8"
+  },
+  "terms": {
+   "OnDemand": {
+    "2UKDBKUQGXHDQ4K8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2UKDBKUQGXHDQ4K8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$23/Month-Value-Ubuntu-1vCPU,2 GB Memory - Root:80 GB,User:10 GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "23.0000000000"
+       },
+       "rateCode": "2UKDBKUQGXHDQ4K8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "2UKDBKUQGXHDQ4K8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Amazon Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities, Evolution, Firefox, LibreOffice",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWL-5-AutoStop-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "3674ZZJTMGTSBQ5X"
+  },
+  "terms": {
+   "OnDemand": {
+    "3674ZZJTMGTSBQ5X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3674ZZJTMGTSBQ5X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.17/Hour-Hourly(Amazon Linux 2)-Value-1vCPU,2GB Memory",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1700000000"
+       },
+       "rateCode": "3674ZZJTMGTSBQ5X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hour"
+      }
+     },
+     "sku": "3674ZZJTMGTSBQ5X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Amazon Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities, Evolution, Firefox, LibreOffice",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWL-5",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "3HQYB773H4FJARHE"
+  },
+  "terms": {
+   "OnDemand": {
+    "3HQYB773H4FJARHE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3HQYB773H4FJARHE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$21/month-Monthly(Amazon Linux 2)-Value-1vCPU,2GB Memory,80GB Root,10GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "21.0000000000"
+       },
+       "rateCode": "3HQYB773H4FJARHE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "3HQYB773H4FJARHE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Rocky Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWRL-5",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "64ZB3C2ZJUGRGDPJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "64ZB3C2ZJUGRGDPJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "64ZB3C2ZJUGRGDPJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$22/Month-Value-Rocky Linux-1vCPU,2 GB Memory - Root:80 GB,User:10 GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "22.0000000000"
+       },
+       "rateCode": "64ZB3C2ZJUGRGDPJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "64ZB3C2ZJUGRGDPJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Red Hat Enterprise Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SWRH-7",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "6QBXDKXCS9WUNQZV"
+  },
+  "terms": {
+   "OnDemand": {
+    "6QBXDKXCS9WUNQZV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6QBXDKXCS9WUNQZV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0/month for Value bundle (Software) in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "6QBXDKXCS9WUNQZV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "6QBXDKXCS9WUNQZV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Office 2021 Std",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-Office-Std-21-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "7Y67HXPFZUKDYA92"
+  },
+  "terms": {
+   "OnDemand": {
+    "7Y67HXPFZUKDYA92.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7Y67HXPFZUKDYA92.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$15.70 per month License Included Value  WorkSpace (Software) - Office 2021 Std",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "15.7000000000"
+       },
+       "rateCode": "7Y67HXPFZUKDYA92.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "7Y67HXPFZUKDYA92",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SWB1",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "9A7VXRHF4WKYPT3C"
+  },
+  "terms": {
+   "OnDemand": {
+    "9A7VXRHF4WKYPT3C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9A7VXRHF4WKYPT3C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0 per month per USE1 Value BYOL WorkSpace (Software)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "9A7VXRHF4WKYPT3C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "9A7VXRHF4WKYPT3C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Amazon Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities, Evolution, Firefox, LibreOffice",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SWL-7",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "9UZVMT6P7TRPBE3Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "9UZVMT6P7TRPBE3Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9UZVMT6P7TRPBE3Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0/month-Amazon Linux 2 Base-Basic utilities, Evolution, Firefox, LibreOffice",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "9UZVMT6P7TRPBE3Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "9UZVMT6P7TRPBE3Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value-0",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-HW1-0-Manual-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "AHBH5C3T29SVTMJU"
+  },
+  "terms": {
+   "OnDemand": {
+    "AHBH5C3T29SVTMJU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AHBH5C3T29SVTMJU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25 per Month for WSC Value-0 ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "AHBH5C3T29SVTMJU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "AHBH5C3T29SVTMJU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Visual Studio 2022 Ent",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-VS-Ent-22-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "AXHQPB69VNRVQ4P8"
+  },
+  "terms": {
+   "OnDemand": {
+    "AXHQPB69VNRVQ4P8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AXHQPB69VNRVQ4P8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$304.15 per month License Included Value  WorkSpace (Software) - Visual Studio 2022 Ent",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "304.1500000000"
+       },
+       "rateCode": "AXHQPB69VNRVQ4P8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "AXHQPB69VNRVQ4P8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HW-6",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "BMCF7MDEW4ZBEY27"
+  },
+  "terms": {
+   "OnDemand": {
+    "BMCF7MDEW4ZBEY27.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BMCF7MDEW4ZBEY27.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$25/month-Monthly Plus-Windows licensed-Value-1vCPU,2GB Memory,80GB Root,10GB User",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "25.0000000000"
+       },
+       "rateCode": "BMCF7MDEW4ZBEY27.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "BMCF7MDEW4ZBEY27",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Ubuntu Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWU-5-AutoStop-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "C4DX6ESXD8JGNBEH"
+  },
+  "terms": {
+   "OnDemand": {
+    "C4DX6ESXD8JGNBEH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "C4DX6ESXD8JGNBEH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.19/Hour-Value-Ubuntu-1vCPU,2 GB Memory",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1900000000"
+       },
+       "rateCode": "C4DX6ESXD8JGNBEH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hour"
+      }
+     },
+     "sku": "C4DX6ESXD8JGNBEH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Rocky Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SWRL-7",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "CHX429W97TC22QEV"
+  },
+  "terms": {
+   "OnDemand": {
+    "CHX429W97TC22QEV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CHX429W97TC22QEV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0/month for Value bundle (Software) in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "CHX429W97TC22QEV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "CHX429W97TC22QEV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Ubuntu Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SWU-7",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "CZQEFD2HS7BRZ3WQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "CZQEFD2HS7BRZ3WQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CZQEFD2HS7BRZ3WQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0/month for Value bundle (Software) in US East (N. Virginia) Region",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "CZQEFD2HS7BRZ3WQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "CZQEFD2HS7BRZ3WQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Visio 2021 Std",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-Visio-Std-21-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "E6BUWYH9GXPDF4PM"
+  },
+  "terms": {
+   "OnDemand": {
+    "E6BUWYH9GXPDF4PM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E6BUWYH9GXPDF4PM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$8.77 per month License Included Value  WorkSpace (Software) - Visio 2021 Std",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "8.7700000000"
+       },
+       "rateCode": "E6BUWYH9GXPDF4PM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "E6BUWYH9GXPDF4PM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities plus Office 2010",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-8",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "EBGEAGW2SSE5H2VA"
+  },
+  "terms": {
+   "OnDemand": {
+    "EBGEAGW2SSE5H2VA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EBGEAGW2SSE5H2VA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$15 per month per USE1 Region Value Plus WorkSpace (Software) - Office 2010",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "15.0000000000"
+       },
+       "rateCode": "EBGEAGW2SSE5H2VA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "EBGEAGW2SSE5H2VA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Rocky Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWRL-5-AutoStop-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "EY9NY92XHND79GUS"
+  },
+  "terms": {
+   "OnDemand": {
+    "EY9NY92XHND79GUS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EY9NY92XHND79GUS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.18/Hour-Value-Rocky Linux-1vCPU,2 GB Memory",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1800000000"
+       },
+       "rateCode": "EY9NY92XHND79GUS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hour"
+      }
+     },
+     "sku": "EY9NY92XHND79GUS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value-0",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Any",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-HWB1-0-Manual-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "FK73VKM7EKTJDND7"
+  },
+  "terms": {
+   "OnDemand": {
+    "FK73VKM7EKTJDND7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FK73VKM7EKTJDND7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.80 per Month for WSC Value-0",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.8000000000"
+       },
+       "rateCode": "FK73VKM7EKTJDND7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "FK73VKM7EKTJDND7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-7",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "G2S8M5ZW79M23WVM"
+  },
+  "terms": {
+   "OnDemand": {
+    "G2S8M5ZW79M23WVM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G2S8M5ZW79M23WVM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0 per month per USE1 Region Value WorkSpace (Software)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "G2S8M5ZW79M23WVM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "G2S8M5ZW79M23WVM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWB1",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "G9TXWEWA9DTSCT82"
+  },
+  "terms": {
+   "OnDemand": {
+    "G9TXWEWA9DTSCT82.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G9TXWEWA9DTSCT82.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$21/month-Monthly-Windows BYOL-Value-1vCPU,2GB Memory,80GB Root,10GB User",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "21.0000000000"
+       },
+       "rateCode": "G9TXWEWA9DTSCT82.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "G9TXWEWA9DTSCT82",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Red Hat Enterprise Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWRH-5-AutoStop-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "HG2X6ZA36W9F2T9U"
+  },
+  "terms": {
+   "OnDemand": {
+    "HG2X6ZA36W9F2T9U.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HG2X6ZA36W9F2T9U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25/Month-Value-Red Hat Enterprise Linux-1vCPU,2 GB Memory - Root:80 GB,User:10 GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "HG2X6ZA36W9F2T9U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "HG2X6ZA36W9F2T9U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HW-6-AutoStop-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "HVAPJDC57H4B62ES"
+  },
+  "terms": {
+   "OnDemand": {
+    "HVAPJDC57H4B62ES.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HVAPJDC57H4B62ES.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25/month-Hourly Plus-Windows licensed-Value-1vCPU,2GB Memory,80GB Root,10GB User",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "HVAPJDC57H4B62ES.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "HVAPJDC57H4B62ES",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HW-5-AutoStop-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "JNGF6QJ7S8NGRDG7"
+  },
+  "terms": {
+   "OnDemand": {
+    "JNGF6QJ7S8NGRDG7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JNGF6QJ7S8NGRDG7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25/month-Hourly-Windows licensed-Value-1vCPU,2GB Memory,80GB Root,10GB User",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "JNGF6QJ7S8NGRDG7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "JNGF6QJ7S8NGRDG7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWB1-AutoStop-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "KG98W35MU8JPAPVX"
+  },
+  "terms": {
+   "OnDemand": {
+    "KG98W35MU8JPAPVX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KG98W35MU8JPAPVX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.17/hour-Hourly-Windows BYOL-Value-1vCPU,2GB Memory",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1700000000"
+       },
+       "rateCode": "KG98W35MU8JPAPVX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hour"
+      }
+     },
+     "sku": "KG98W35MU8JPAPVX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities plus Office 2016",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-13",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "KZQRAYYSYD96EDQV"
+  },
+  "terms": {
+   "OnDemand": {
+    "KZQRAYYSYD96EDQV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KZQRAYYSYD96EDQV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$15 per month per USE1 Region Value Plus WorkSpace (Software) - Office 2016",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "15.0000000000"
+       },
+       "rateCode": "KZQRAYYSYD96EDQV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "KZQRAYYSYD96EDQV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HW-5",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "MUPRA7BF29NZWQ8T"
+  },
+  "terms": {
+   "OnDemand": {
+    "MUPRA7BF29NZWQ8T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MUPRA7BF29NZWQ8T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$25/month-Monthly-Windows licensed-Value-1vCPU,2GB Memory,80GB Root,10GB User",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "25.0000000000"
+       },
+       "rateCode": "MUPRA7BF29NZWQ8T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "MUPRA7BF29NZWQ8T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows Server 2019",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities plus 64bit Office 2019 Pro Plus",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW19-101",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "N4JDMACS2WZ6C3B5"
+  },
+  "terms": {
+   "OnDemand": {
+    "N4JDMACS2WZ6C3B5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "N4JDMACS2WZ6C3B5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$14.75 per month per USE1 Region Value Plus WorkSpace (Software) - Office 2019 Pro Plus",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "14.7500000000"
+       },
+       "rateCode": "N4JDMACS2WZ6C3B5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "N4JDMACS2WZ6C3B5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HW-5-AutoStop-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "N8H42DT5ZWBZY36X"
+  },
+  "terms": {
+   "OnDemand": {
+    "N8H42DT5ZWBZY36X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "N8H42DT5ZWBZY36X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22/hour-Hourly-Windows licensed-Value-1vCPU,2GB Memory",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2200000000"
+       },
+       "rateCode": "N8H42DT5ZWBZY36X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hour"
+      }
+     },
+     "sku": "N8H42DT5ZWBZY36X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value-0",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Any",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-HWB1-0",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "NB3S87UNQBVM4QC6"
+  },
+  "terms": {
+   "OnDemand": {
+    "NB3S87UNQBVM4QC6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NB3S87UNQBVM4QC6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$16.80 per Month for WSC Value-0",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "16.8000000000"
+       },
+       "rateCode": "NB3S87UNQBVM4QC6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "NB3S87UNQBVM4QC6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Project 2021 Std",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-Project-Std-21-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "NHFQCWEZNFMS9C5H"
+  },
+  "terms": {
+   "OnDemand": {
+    "NHFQCWEZNFMS9C5H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NHFQCWEZNFMS9C5H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$22.63 per month License Included Value  WorkSpace (Software) - Project 2021 Std",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "22.6300000000"
+       },
+       "rateCode": "NHFQCWEZNFMS9C5H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "NHFQCWEZNFMS9C5H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Office 2021 Pro",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-Office-Pro-21-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "P7W2UJCJKPTATMK5"
+  },
+  "terms": {
+   "OnDemand": {
+    "P7W2UJCJKPTATMK5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P7W2UJCJKPTATMK5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$21.43 per month License Included Value  WorkSpace (Software) - Office 2021 Pro",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "21.4300000000"
+       },
+       "rateCode": "P7W2UJCJKPTATMK5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "P7W2UJCJKPTATMK5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWB1-AutoStop-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "QJGKVMBTZ8FQX4BJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "QJGKVMBTZ8FQX4BJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QJGKVMBTZ8FQX4BJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25/month-Hourly-Windows BYOL-Value-1vCPU,2GB Memory,80GB Root,10GB User",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "QJGKVMBTZ8FQX4BJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "QJGKVMBTZ8FQX4BJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Red Hat Enterprise Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWRH-5",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "RUNEB5RP4WVZJHXC"
+  },
+  "terms": {
+   "OnDemand": {
+    "RUNEB5RP4WVZJHXC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RUNEB5RP4WVZJHXC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$24/Month-Value-Red Hat Enterprise Linux-1vCPU,2 GB Memory - Root:80 GB,User:10 GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "24.0000000000"
+       },
+       "rateCode": "RUNEB5RP4WVZJHXC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "RUNEB5RP4WVZJHXC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value-0",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-HW1-0",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "S5HE4T35DUHMAEBE"
+  },
+  "terms": {
+   "OnDemand": {
+    "S5HE4T35DUHMAEBE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S5HE4T35DUHMAEBE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$21 per Month for WSC Value-0 ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "21.0000000000"
+       },
+       "rateCode": "S5HE4T35DUHMAEBE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "S5HE4T35DUHMAEBE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Rocky Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWRL-5-AutoStop-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "SBTR5PBWD7WV3M9B"
+  },
+  "terms": {
+   "OnDemand": {
+    "SBTR5PBWD7WV3M9B.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SBTR5PBWD7WV3M9B.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25/Month-Value-Rocky Linux-1vCPU,2 GB Memory - Root:80 GB,User:10 GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "SBTR5PBWD7WV3M9B.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "SBTR5PBWD7WV3M9B",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Amazon Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities, Evolution, Firefox, LibreOffice",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWL-5-AutoStop-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "TMCUJMNZJFVKS3BD"
+  },
+  "terms": {
+   "OnDemand": {
+    "TMCUJMNZJFVKS3BD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TMCUJMNZJFVKS3BD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25/month-Hourly(Amazon Linux 2)-Value-1vCPU,2GB Memory,80GB Root,10GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "TMCUJMNZJFVKS3BD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "TMCUJMNZJFVKS3BD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Visio 2021 Pro",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-Visio-Pro-21-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "TU2BD6WVMXN29WCN"
+  },
+  "terms": {
+   "OnDemand": {
+    "TU2BD6WVMXN29WCN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TU2BD6WVMXN29WCN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$19.35 per month License Included Value  WorkSpace (Software) - Visio 2021 Pro",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "19.3500000000"
+       },
+       "rateCode": "TU2BD6WVMXN29WCN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "TU2BD6WVMXN29WCN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-HW1-Manual-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "UM8QPT7ASGA4GGYW"
+  },
+  "terms": {
+   "OnDemand": {
+    "UM8QPT7ASGA4GGYW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UM8QPT7ASGA4GGYW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.17 per Hour for WSC Value ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1700000000"
+       },
+       "rateCode": "UM8QPT7ASGA4GGYW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "UM8QPT7ASGA4GGYW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Red Hat Enterprise Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWRH-5-AutoStop-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "X33B2BFQSWT5M6ZW"
+  },
+  "terms": {
+   "OnDemand": {
+    "X33B2BFQSWT5M6ZW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X33B2BFQSWT5M6ZW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.2075/Hour-Value-Red Hat Enterprise Linux-1vCPU,2 GB Memory",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2100000000"
+       },
+       "rateCode": "X33B2BFQSWT5M6ZW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hour"
+      }
+     },
+     "sku": "X33B2BFQSWT5M6ZW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-SW1",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "XV332ZB5ZKV2DET6"
+  },
+  "terms": {
+   "OnDemand": {
+    "XV332ZB5ZKV2DET6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XV332ZB5ZKV2DET6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0 per Month No Software Included",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "XV332ZB5ZKV2DET6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "XV332ZB5ZKV2DET6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities plus Office 2013",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-9",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "Y86S8S579JW9EXWW"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y86S8S579JW9EXWW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y86S8S579JW9EXWW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$15 per month per USE1 Region Value Plus WorkSpace (Software) - Office 2013",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "15.0000000000"
+       },
+       "rateCode": "Y86S8S579JW9EXWW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "Y86S8S579JW9EXWW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Any",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-HWB1-Manual-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "YGZNNQEKFF3HZRW4"
+  },
+  "terms": {
+   "OnDemand": {
+    "YGZNNQEKFF3HZRW4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YGZNNQEKFF3HZRW4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per hour for WSC Value in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "YGZNNQEKFF3HZRW4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "hour"
+      }
+     },
+     "sku": "YGZNNQEKFF3HZRW4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "Usage",
+    "groupDescription": "Billed by the hour",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HW-6-AutoStop-Usage",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "YH9NZCY25ARGXG8Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "YH9NZCY25ARGXG8Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YH9NZCY25ARGXG8Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22/hour-Hourly Plus-Windows licensed-Value-1vCPU,2GB Memory",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2200000000"
+       },
+       "rateCode": "YH9NZCY25ARGXG8Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hour"
+      }
+     },
+     "sku": "YH9NZCY25ARGXG8Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value Plus",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Included",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Windows",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Project 2021 Pro",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-SW-Project-Pro-21-Value-LI",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "YW6GEAKX6JBJFTZD"
+  },
+  "terms": {
+   "OnDemand": {
+    "YW6GEAKX6JBJFTZD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YW6GEAKX6JBJFTZD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$38.01 per month License Included Value  WorkSpace (Software) - Project 2021 Pro",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "38.0100000000"
+       },
+       "rateCode": "YW6GEAKX6JBJFTZD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "YW6GEAKX6JBJFTZD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "Bring Your Own License",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Any",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Software",
+    "rootvolume": "80 GB",
+    "runningMode": "AlwaysOn",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "None",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-WH-SWB1",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "WorkSpaces Core",
+   "sku": "ZM4TEZ4U2TWHP4Z4"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZM4TEZ4U2TWHP4Z4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZM4TEZ4U2TWHP4Z4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0 per Month No Software Included",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "ZM4TEZ4U2TWHP4Z4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "ZM4TEZ4U2TWHP4Z4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "bundle": "Value",
+    "bundleDescription": "Value (1 vCPU, 2GB RAM)",
+    "bundleGroup": "Value",
+    "group": "User",
+    "groupDescription": "Billed by the month",
+    "license": "None",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "memory": "2 GB",
+    "operatingSystem": "Ubuntu Linux",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "resourceType": "Hardware",
+    "rootvolume": "80 GB",
+    "runningMode": "AutoStop",
+    "servicecode": "AmazonWorkSpaces",
+    "servicename": "Amazon WorkSpaces",
+    "softwareIncluded": "Basic utilities",
+    "storage": "Root:80 GB,User:10 GB",
+    "usagetype": "USE1-AW-HWU-5-AutoStop-User",
+    "uservolume": "10 GB",
+    "vcpu": "1"
+   },
+   "productFamily": "Enterprise Applications",
+   "sku": "ZU7RBV5NC9QEVS3Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZU7RBV5NC9QEVS3Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZU7RBV5NC9QEVS3Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$7.25/Month-Value-Ubuntu-1vCPU,2 GB Memory - Root:80 GB,User:10 GB",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "7.2500000000"
+       },
+       "rateCode": "ZU7RBV5NC9QEVS3Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Month"
+      }
+     },
+     "sku": "ZU7RBV5NC9QEVS3Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

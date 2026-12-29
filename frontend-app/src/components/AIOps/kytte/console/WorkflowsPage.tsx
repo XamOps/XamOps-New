@@ -305,7 +305,7 @@ export const WorkflowDetail: React.FC = () => {
 
   return (
     <>
-      <PageHeader crumbs={[{ label: 'Workflows', to: `${BASE}/workflows` }, { label: name }]} title={<span className="flex items-center gap-2"><FrameworkIcon framework={def?.frameworks?.[0] ?? (latest ? frameworkOf(latest) : null)} />{name}</span>}
+      <PageHeader crumbs={[{ label: 'Workflows', to: `${BASE}/workflows` }, { label: name }]} titleText={name} title={<span className="flex items-center gap-2"><FrameworkIcon framework={def?.frameworks?.[0] ?? (latest ? frameworkOf(latest) : null)} />{name}</span>}
         badge={status}
         actions={<span className={`flex items-center gap-3 font-mono text-[11px] ${C.muted}`}>
           <span><Icon icon="lucide:layers" width={11} className="inline mr-1" />{def?.node_sequence?.length ?? 1} step</span>

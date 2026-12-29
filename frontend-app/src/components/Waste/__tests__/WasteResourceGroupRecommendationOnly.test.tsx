@@ -65,7 +65,7 @@ describe('WasteResourceGroup header total', () => {
 });
 
 describe('WasteResourceGroup managed-service icons', () => {
-  // The resource types the backend's managed-service checks report (ManagedServiceWasteChecks).
+  // The resource types the backend's managed-service and provisioned-service checks report.
   it.each([
     ['Redshift Cluster', 'mdi:warehouse'],
     ['OpenSearch Domain', 'mdi:text-search'],
@@ -81,6 +81,22 @@ describe('WasteResourceGroup managed-service icons', () => {
     ['Classic Load Balancer', 'mdi:scale-balance'],
     ['VPC Endpoint', 'mdi:connection'],
     ['Transit Gateway Attachment', 'mdi:transit-connection-variant'],
+    // ProvisionedServiceWasteChecks
+    ['Amazon MQ Broker', 'mdi:message-processing-outline'],
+    ['DMS Replication Instance', 'mdi:database-sync'],
+    ['FSx File System', 'mdi:folder-network'],
+    ['WorkSpace', 'mdi:monitor-account'],
+    ['Transfer Family Server', 'mdi:file-swap'],
+    ['Client VPN Endpoint', 'mdi:vpn'],
+    ['Site-to-Site VPN Connection', 'mdi:lan-connect'],
+    ['Global Accelerator', 'mdi:earth-arrow-right'],
+    ['Dedicated Host', 'mdi:server-security'],
+    ['Bedrock Provisioned Throughput', 'mdi:robot-outline'],
+    ['SageMaker Notebook Instance', 'mdi:notebook-outline'],
+    ['Elastic Beanstalk Environment', 'mdi:sprout'],
+    ['Lightsail Instance', 'mdi:sail-boat'],
+    ['Lightsail Static IP', 'mdi:ip-outline'],
+    ['Lightsail Disk', 'mdi:harddisk'],
   ])('shows a %s group with its own icon, as a recommendation', (resourceType, icon) => {
     const { container } = render(
       <WasteResourceGroup serviceType={resourceType} resources={[row(resourceType)]} isOpen onToggle={vi.fn()} />,

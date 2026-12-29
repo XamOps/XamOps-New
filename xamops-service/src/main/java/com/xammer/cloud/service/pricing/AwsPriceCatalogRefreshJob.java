@@ -199,6 +199,7 @@ public class AwsPriceCatalogRefreshJob {
             stored.add(p.key());
             regions.add(p.query().regionCode());
         }
+        regions.remove(PriceQuery.GLOBAL); // no regional fixed prices exist for "global"
         int seeded = 0;
         for (String region : regions) {
             for (PriceQuery q : AwsPriceQueries.fixedPrices(region)) {

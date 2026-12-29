@@ -202,6 +202,21 @@ export const parseEvidence = (report: string | null | undefined): string[] => {
   return out;
 };
 
+/** The bullet lines of the report's "Suggested remediation:" section (text only), stopping at the next "Heading:" line. */
+export const parseRemediation = (report: string | null | undefined): string[] => {
+  if (!report) return [];
+  const lines = report.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^\s*\**\s*suggested remediation\s*\**\s*:/i.test(l));
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const raw of lines.slice(start + 1)) {
+    const l = raw.trim();
+    if (/^\**[A-Z][A-Za-z]*( [A-Za-z]+)*\**\s*:/.test(l)) break;
+    const m = /^[-*•]\s+(.*)$/.exec(l);
+    if (m && m[1].trim()) out.push(m[1].trim());
+  }
+  return out;
+};
 const MAX_WINDOW_MS = 7 * DAY;
 
 /** The time range to chart: 30 minutes before it opened to 15 minutes after it closed (or now), at most 7 days. */

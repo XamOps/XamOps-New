@@ -564,6 +564,25 @@ public class PricingService {
         return getListRate(Optional.ofNullable(query), what);
     }
 
+    /**
+     * What {@code quantity} units of a tiered list price cost, each unit at its own tier's rate (a
+     * Lightsail static IP is free for its first hour). {@link #PRICE_UNAVAILABLE} as for
+     * {@link #getListRate(PriceQuery, String)}, and when the tiers do not cover the quantity.
+     */
+    public double getListCost(PriceQuery query, double quantity, String what) {
+        if (useMockData) {
+            return PRICE_UNAVAILABLE;
+        }
+        if (query == null) {
+            logger.warn("No Price List product known for {}; reported unpriced", what);
+            return PRICE_UNAVAILABLE;
+        }
+        if (!hasRegion(query.regionCode(), what)) {
+            return PRICE_UNAVAILABLE;
+        }
+        return rate(query, p -> p.costFor(quantity));
+    }
+
     /** Hours AWS bills in a month, for turning an hourly rate into a monthly figure. */
     public static double hoursPerMonth() {
         return HOURS_PER_MONTH;

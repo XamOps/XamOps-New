@@ -1,0 +1,282 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None",
+    "endpoint": "FTPS-Protocol-Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:S3",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "EU-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "3PP4GRE8TM2P2SEC"
+  },
+  "terms": {
+   "OnDemand": {
+    "3PP4GRE8TM2P2SEC.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3PP4GRE8TM2P2SEC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "3PP4GRE8TM2P2SEC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "3PP4GRE8TM2P2SEC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None-EFS",
+    "endpoint": "FTPS-Hours-EFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:EFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "EU-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "7R85UBEVC9M7NS5X"
+  },
+  "terms": {
+   "OnDemand": {
+    "7R85UBEVC9M7NS5X.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7R85UBEVC9M7NS5X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "7R85UBEVC9M7NS5X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "7R85UBEVC9M7NS5X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-NONE",
+    "endpoint": "SFTP-Protocol-Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:S3",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "EU-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "7UV35DPJWEA7CF56"
+  },
+  "terms": {
+   "OnDemand": {
+    "7UV35DPJWEA7CF56.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7UV35DPJWEA7CF56.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "7UV35DPJWEA7CF56.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "7UV35DPJWEA7CF56",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-None-EFS",
+    "endpoint": "SFTP-Hours-EFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:EFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "EU-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "CMDYAR3TV3H3XKVK"
+  },
+  "terms": {
+   "OnDemand": {
+    "CMDYAR3TV3H3XKVK.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CMDYAR3TV3H3XKVK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "CMDYAR3TV3H3XKVK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "CMDYAR3TV3H3XKVK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None-EFS",
+    "endpoint": "FTP-Hours-EFS",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "FTP:EFS",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "EU-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "GTJUW7K2CUHGCYWY"
+  },
+  "terms": {
+   "OnDemand": {
+    "GTJUW7K2CUHGCYWY.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GTJUW7K2CUHGCYWY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "GTJUW7K2CUHGCYWY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "GTJUW7K2CUHGCYWY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None",
+    "endpoint": "FTP-Protocol-Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "FTP:S3",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "EU-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "MRTD6J4G5WKAMX2Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "MRTD6J4G5WKAMX2Z.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MRTD6J4G5WKAMX2Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "MRTD6J4G5WKAMX2Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "MRTD6J4G5WKAMX2Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "AS2-None",
+    "endpoint": "AS2-Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "AS2-HTTP:S3",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "EU-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "MVVB23TDR2G24J65"
+  },
+  "terms": {
+   "OnDemand": {
+    "MVVB23TDR2G24J65.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MVVB23TDR2G24J65.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3/hour for AS2:HTTP in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "MVVB23TDR2G24J65.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "MVVB23TDR2G24J65",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

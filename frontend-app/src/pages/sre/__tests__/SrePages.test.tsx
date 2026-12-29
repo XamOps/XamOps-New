@@ -222,7 +222,8 @@ describe('SRE incident actions', () => {
       <Routes><Route path="/sre/incidents/:id" element={<SreIncidentDetailPage />} /></Routes>
     </MemoryRouter>,
   );
-  const actionCalls = () => apiFetchJson.mock.calls.filter((c) => String(c[0]).startsWith(ACTION));
+  // Actions are POSTs; the page also GETs ACTION + 'changes' for the "Changes before this incident" card.
+  const actionCalls = () => apiFetchJson.mock.calls.filter((c) => String(c[0]).startsWith(ACTION) && c[1]?.method === 'POST');
   /** Answers reads with the incident in `state` and actions with the incident. */
   const serve = (state: string, extra: Record<string, unknown> = {}) => {
     apiFetchJson.mockImplementation((url: string) => Promise.resolve(String(url).startsWith(ACTION)

@@ -3,7 +3,7 @@ import type { SreIncident, SreInvestigation } from '../sreApi';
 import {
   ec2StatusLines,
   ACTIVE_STATES, ageText, foldedLabel, foldTimeline, formatDuration, incidentWindow, investigationStatus, nextStep,
-  parseEvidence, progressSteps, signalLinks, stateChip, TimelineRow,
+  parseEvidence, parseRemediation, progressSteps, signalLinks, stateChip, TimelineRow,
 } from '../sreModel';
 
 const base: SreIncident = {
@@ -166,6 +166,31 @@ describe('sreModel', () => {
     expect(parseEvidence('**Evidence:**\n- one')).toEqual(['one']);
     expect(parseEvidence('Probable cause: x')).toEqual([]);
     expect(parseEvidence(null)).toEqual([]);
+  });
+
+  it('reads the suggested remediation bullets and leaves the evidence as it was', () => {
+    const report = [
+      'Probable cause: the deploy chg-1 at 10:02 preceded the error spike',
+      'Evidence:',
+      '- 5xx at 12% at 10:05',
+      'What to check next:',
+      '- compare logs before and after 10:02',
+      'Suggested remediation:',
+      '- Consider rolling back checkout-api to v1.41: the deploy at 10:02 preceded the error spike',
+      '* Watch the 5xx rate',
+      '',
+      'Notes: none',
+      '- not a remediation',
+    ].join('\n');
+    expect(parseRemediation(report)).toEqual([
+      'Consider rolling back checkout-api to v1.41: the deploy at 10:02 preceded the error spike',
+      'Watch the 5xx rate',
+    ]);
+    expect(parseEvidence(report)).toEqual(['5xx at 12% at 10:05']);
+    expect(parseRemediation('**Suggested remediation:**\n- roll back')).toEqual(['roll back']);
+    expect(parseRemediation('**Suggested remediation**: \n- restart nothing')).toEqual(['restart nothing']);
+    expect(parseRemediation('Probable cause: x\nEvidence:\n- y')).toEqual([]);
+    expect(parseRemediation(null)).toEqual([]);
   });
 
   it('charts the incident window, capped at seven days', () => {

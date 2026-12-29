@@ -1,0 +1,149 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Multi-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS3-Multi-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "JBSU2RM6TDX62BKA"
+  },
+  "terms": {
+   "OnDemand": {
+    "JBSU2RM6TDX62BKA.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JBSU2RM6TDX62BKA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "active-standby mq.t3.micro hour (or partial hour) running ActiveMQ in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0582400000"
+       },
+       "rateCode": "JBSU2RM6TDX62BKA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JBSU2RM6TDX62BKA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "ActiveMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS3-Single-AZUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "UNYMZ7WN6P93W8UP"
+  },
+  "terms": {
+   "OnDemand": {
+    "UNYMZ7WN6P93W8UP.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UNYMZ7WN6P93W8UP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.t3.micro hour (or partial hour) running ActiveMQ in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0291200000"
+       },
+       "rateCode": "UNYMZ7WN6P93W8UP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UNYMZ7WN6P93W8UP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "brokerEngine": "RabbitMQ",
+    "clockSpeed": "NA",
+    "cross-regionDataReplication": "No",
+    "deploymentOption": "Single-AZ",
+    "enhancedNetworkingSupport": "Yes",
+    "instanceType": "t3.micro",
+    "licenseModel": "No license required",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "memory": "1 GiB",
+    "networkPerformance": "up to 5 Gigabit",
+    "normalizationSizeFactor": "0.5",
+    "operation": "CreateBroker:0001",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonMQ",
+    "servicename": "Amazon MQ",
+    "usagetype": "APS3-RabbitMQ-Single-InstanceUsage:mq.t3.micro",
+    "vcpu": "2"
+   },
+   "productFamily": "Broker Instances",
+   "sku": "VGT2D5NM7R59KXCF"
+  },
+  "terms": {
+   "OnDemand": {
+    "VGT2D5NM7R59KXCF.JRTCKXETXF": {
+     "effectiveDate": "2026-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VGT2D5NM7R59KXCF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "single-instance mq.t3.micro hour (or partial hour) running RabbitMQ in Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0291200000"
+       },
+       "rateCode": "VGT2D5NM7R59KXCF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VGT2D5NM7R59KXCF",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

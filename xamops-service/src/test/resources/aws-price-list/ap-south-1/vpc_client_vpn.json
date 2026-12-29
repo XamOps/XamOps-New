@@ -1,0 +1,82 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN connections",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNConnections",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-ClientVPN-ConnectionHours"
+   },
+   "productFamily": null,
+   "sku": "6W863PP8UWFVXTJK"
+  },
+  "terms": {
+   "OnDemand": {
+    "6W863PP8UWFVXTJK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6W863PP8UWFVXTJK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Client VPN Connection Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "6W863PP8UWFVXTJK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "6W863PP8UWFVXTJK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN Endpoints",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNEndpoints",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "APS3-ClientVPN-EndpointHours"
+   },
+   "productFamily": null,
+   "sku": "H28U597Y3E9S7XTS"
+  },
+  "terms": {
+   "OnDemand": {
+    "H28U597Y3E9S7XTS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H28U597Y3E9S7XTS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.15 per Client VPN Endpoint Association Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1500000000"
+       },
+       "rateCode": "H28U597Y3E9S7XTS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "H28U597Y3E9S7XTS",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

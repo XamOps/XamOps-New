@@ -1,0 +1,43 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Lightsail Block Storage",
+    "groupDescription": "Amount of Lightsail block storage disk usage in GB-Month",
+    "location": "Asia Pacific (Mumbai)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1GB",
+    "usagetype": "APS3-DiskUsage"
+   },
+   "productFamily": "Lightsail Storage",
+   "sku": "TC88UX47JA68SWYG"
+  },
+  "terms": {
+   "OnDemand": {
+    "TC88UX47JA68SWYG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TC88UX47JA68SWYG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 / GB-Month of attached block storage - Asia Pacific (Mumbai)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "TC88UX47JA68SWYG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "TC88UX47JA68SWYG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -42,6 +42,14 @@ import software.amazon.awssdk.services.opensearch.OpenSearchClient;
 import software.amazon.awssdk.services.redshift.RedshiftClient;
 import software.amazon.awssdk.services.route53resolver.Route53ResolverClient;
 import software.amazon.awssdk.services.sagemaker.SageMakerClient;
+import software.amazon.awssdk.services.bedrock.BedrockClient;
+import software.amazon.awssdk.services.databasemigration.DatabaseMigrationClient;
+import software.amazon.awssdk.services.elasticbeanstalk.ElasticBeanstalkClient;
+import software.amazon.awssdk.services.fsx.FSxClient;
+import software.amazon.awssdk.services.lightsail.LightsailClient;
+import software.amazon.awssdk.services.mq.MqClient;
+import software.amazon.awssdk.services.transfer.TransferClient;
+import software.amazon.awssdk.services.workspaces.WorkSpacesClient;
 import software.amazon.awssdk.services.ec2.model.ImageState;
 import software.amazon.awssdk.services.ec2.model.Instance;
 import software.amazon.awssdk.services.ec2.model.DescribeImagesRequest;
@@ -108,6 +116,8 @@ public class OptimizationService {
     private final PricingService pricingService;
     /** Idle managed services (Redshift, OpenSearch, MSK, ...), priced from the same catalog. */
     private final ManagedServiceWasteChecks managedServiceChecks;
+    /** Provisioned capacity billed whether used or not (MQ, DMS, FSx, WorkSpaces, ...), same catalog. */
+    private final ProvisionedServiceWasteChecks provisionedServiceChecks;
     private final CloudListService cloudListService;
     private final RedisCacheService redisCache;
     private final CachedDataRepository cachedDataRepository;
@@ -233,6 +243,7 @@ public class OptimizationService {
         this.awsClientProvider = awsClientProvider;
         this.pricingService = pricingService;
         this.managedServiceChecks = new ManagedServiceWasteChecks(awsClientProvider, pricingService);
+        this.provisionedServiceChecks = new ProvisionedServiceWasteChecks(awsClientProvider, pricingService);
         this.cloudListService = cloudListService;
         this.redisCache = redisCache;
         this.cachedDataRepository = cachedDataRepository;
@@ -1047,7 +1058,32 @@ public class OptimizationService {
                 managedServiceCheck(account, activeRegions, managedServiceChecks::idleInterfaceVpcEndpoints,
                         Ec2Client.SERVICE_METADATA_ID, "Idle Interface VPC Endpoints"),
                 managedServiceCheck(account, activeRegions, managedServiceChecks::idleTransitGatewayAttachments,
-                        Ec2Client.SERVICE_METADATA_ID, "Idle Transit Gateway Attachments"));
+                        Ec2Client.SERVICE_METADATA_ID, "Idle Transit Gateway Attachments"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleMqBrokers,
+                        MqClient.SERVICE_METADATA_ID, "Idle Amazon MQ Brokers"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleDmsReplicationInstances,
+                        DatabaseMigrationClient.SERVICE_METADATA_ID, "Idle DMS Replication Instances"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleFsxFileSystems,
+                        FSxClient.SERVICE_METADATA_ID, "Idle FSx File Systems"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::unusedWorkSpaces,
+                        WorkSpacesClient.SERVICE_METADATA_ID, "Unused WorkSpaces"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleTransferServers,
+                        TransferClient.SERVICE_METADATA_ID, "Idle Transfer Family Servers"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleClientVpnEndpoints,
+                        Ec2Client.SERVICE_METADATA_ID, "Idle Client VPN Endpoints"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleVpnConnections,
+                        Ec2Client.SERVICE_METADATA_ID, "Idle Site-to-Site VPN Connections"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::emptyDedicatedHosts,
+                        Ec2Client.SERVICE_METADATA_ID, "Empty Dedicated Hosts"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleBedrockProvisionedThroughput,
+                        BedrockClient.SERVICE_METADATA_ID, "Idle Bedrock Provisioned Throughput"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleSageMakerNotebooks,
+                        SageMakerClient.SERVICE_METADATA_ID, "Idle SageMaker Notebook Instances"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::idleBeanstalkEnvironments,
+                        ElasticBeanstalkClient.SERVICE_METADATA_ID, "Idle Elastic Beanstalk Environments"),
+                managedServiceCheck(account, activeRegions, provisionedServiceChecks::lightsailWaste,
+                        LightsailClient.SERVICE_METADATA_ID, "Unused Lightsail Resources"),
+                findIdleGlobalAccelerators(account));
         } finally {
             CURRENT_WASTE_SCAN.remove();
         }
@@ -1086,7 +1122,24 @@ public class OptimizationService {
                 }, wasteScanExecutor);
     }
 
-    /** One {@link ManagedServiceWasteChecks} check, run in every active region like the others. */
+    /**
+     * Global Accelerator, once per account: its accelerators and their metrics live in us-west-2 whatever
+     * regions the account uses.
+     */
+    private CompletableFuture<List<DashboardData.WastedResource>> findIdleGlobalAccelerators(CloudAccount account) {
+        WasteScanRun scan = CURRENT_WASTE_SCAN.get();
+        return wasteCheckAsync(() -> {
+            try {
+                return provisionedServiceChecks.idleGlobalAccelerators(account);
+            } catch (Exception e) {
+                logger.warn("Global Accelerator idle scan failed: {}", e.getMessage());
+                recordWasteFailure(scan, "Idle Global Accelerators", ProvisionedServiceWasteChecks.GLOBAL_ACCELERATOR_REGION, e);
+                return Collections.<DashboardData.WastedResource>emptyList();
+            }
+        });
+    }
+
+    /** One {@link ManagedServiceWasteChecks} or {@link ProvisionedServiceWasteChecks} check, run in every active region. */
     private CompletableFuture<List<DashboardData.WastedResource>> managedServiceCheck(CloudAccount account,
             List<DashboardData.RegionStatus> activeRegions,
             java.util.function.BiFunction<CloudAccount, String, List<DashboardData.WastedResource>> check,

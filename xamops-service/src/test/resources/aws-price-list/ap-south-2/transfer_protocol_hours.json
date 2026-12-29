@@ -1,0 +1,282 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-NONE",
+    "endpoint": "SFTP-Protocol-Hours",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:S3",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS5-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "6J8QZPQAB7Y8SZNN"
+  },
+  "terms": {
+   "OnDemand": {
+    "6J8QZPQAB7Y8SZNN.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6J8QZPQAB7Y8SZNN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "6J8QZPQAB7Y8SZNN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "6J8QZPQAB7Y8SZNN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-None-EFS",
+    "endpoint": "SFTP-Hours-EFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:EFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS5-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "9UC8P8Q8RFWEY27X"
+  },
+  "terms": {
+   "OnDemand": {
+    "9UC8P8Q8RFWEY27X.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9UC8P8Q8RFWEY27X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "9UC8P8Q8RFWEY27X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "9UC8P8Q8RFWEY27X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "AS2-None",
+    "endpoint": "AS2-Hours",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "AS2-HTTP:S3",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS5-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "JHNG6SVD892UEV9B"
+  },
+  "terms": {
+   "OnDemand": {
+    "JHNG6SVD892UEV9B.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JHNG6SVD892UEV9B.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per hour for AS2:HTTP in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "JHNG6SVD892UEV9B.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "JHNG6SVD892UEV9B",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None-EFS",
+    "endpoint": "FTPS-Hours-EFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:EFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS5-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "PG2ZG4NGR5DNST8U"
+  },
+  "terms": {
+   "OnDemand": {
+    "PG2ZG4NGR5DNST8U.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PG2ZG4NGR5DNST8U.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "PG2ZG4NGR5DNST8U.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "PG2ZG4NGR5DNST8U",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None",
+    "endpoint": "FTPS-Protocol-Hours",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:S3",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS5-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "RZW4TXKY6ANH3EUM"
+  },
+  "terms": {
+   "OnDemand": {
+    "RZW4TXKY6ANH3EUM.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RZW4TXKY6ANH3EUM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "RZW4TXKY6ANH3EUM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "RZW4TXKY6ANH3EUM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None",
+    "endpoint": "FTP-Protocol-Hours",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "FTP:S3",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS5-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "UDP45527PF4YJ3PT"
+  },
+  "terms": {
+   "OnDemand": {
+    "UDP45527PF4YJ3PT.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UDP45527PF4YJ3PT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "UDP45527PF4YJ3PT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "UDP45527PF4YJ3PT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None-EFS",
+    "endpoint": "FTP-Hours-EFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "FTP:EFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "APS5-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "XKZXJQKWE7M8X6AG"
+  },
+  "terms": {
+   "OnDemand": {
+    "XKZXJQKWE7M8X6AG.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XKZXJQKWE7M8X6AG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "XKZXJQKWE7M8X6AG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "XKZXJQKWE7M8X6AG",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

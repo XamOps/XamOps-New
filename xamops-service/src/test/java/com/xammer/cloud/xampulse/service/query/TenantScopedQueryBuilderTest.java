@@ -51,6 +51,8 @@ class TenantScopedQueryBuilderTest {
         out.add(b.baselineSamples(s, "system.cpu.utilization", 14));
         out.add(b.metricNames(s));
         out.add(b.events(s, List.of("DEPLOY"), 100));
+        out.add(b.changes(s, 100));
+        out.add(b.changeHistory(s, List.of("DEPLOY", "CONFIG" + SENTINEL), 2000));
         out.add(b.usageByDay(s));
         out.add(b.usageBySource(s));
         out.add(b.usageDailyBySource(s));
@@ -187,6 +189,38 @@ class TenantScopedQueryBuilderTest {
         ScopedSql hosts = b.apmTracedHosts(two.onEveryHost());
         assertTrue(hosts.sql().contains("FROM xp_span_stats_1m") && hosts.sql().contains("GROUP BY instance_id"), hosts.sql());
         assertTrue(hosts.sql().endsWith("LIMIT " + TenantScopedQueryBuilder.APM_MAX_HOSTS), hosts.sql());
+    }
+
+    @Test
+    void changesReadOneRowPerChangeForTheTenantAndWindowOnly() {
+        QueryScope one = new QueryScope(List.of(7L), from, to, List.of("eu-west-1"), List.of(), List.of(), List.of());
+        ScopedSql q = b.changes(one, 50);
+        String sql = q.sql();
+        assertTrue(sql.startsWith("SELECT change_id, toUnixTimestamp64Milli(ts) AS ts_ms, source, category, status, title, "), sql);
+        assertTrue(sql.contains("arrayStringConcat(resources, '\\n') AS resources_txt"), sql);
+        assertTrue(sql.contains("FROM xp_changes FINAL WHERE tenant_id IN (?) AND ts >= fromUnixTimestamp64Milli(?) AND ts < fromUnixTimestamp64Milli(?)"), sql);
+        assertTrue(sql.contains(" AND region IN (?)"), sql);
+        assertTrue(sql.endsWith(" ORDER BY ts DESC LIMIT 1 BY change_id LIMIT ?"), sql);
+        assertEquals(List.of(7L, from.toEpochMilli(), to.toEpochMilli(), "eu-west-1", 50), q.params());
+        assertEquals(List.of(7L), q.tenantIds());
+        ClickHouseExecutor.validate(q);
+        assertEquals(500, b.changes(one, 10_000).params().getLast());
+        assertEquals(1, b.changes(one, 0).params().getLast());
+        assertFalse(b.changes(QueryScope.of(List.of(7L), from, to), 5).sql().contains("region IN"), "no region filter unless asked");
+    }
+
+    @Test
+    void changeHistoryReadsTheCategoriesAskedForInTheWindow() {
+        ScopedSql q = b.changeHistory(QueryScope.of(List.of(7L), from, to), List.of("DEPLOY", "CONFIG"), 2000);
+        String sql = q.sql();
+        assertTrue(sql.startsWith("SELECT change_id, toUnixTimestamp64Milli(ts) AS ts_ms, category, service, "
+                + "arrayStringConcat(resources, '\\n') AS resources_txt FROM xp_changes FINAL WHERE tenant_id IN (?) AND ts >= "), sql);
+        assertTrue(sql.contains(" AND category IN (?, ?)"), sql);
+        assertTrue(sql.endsWith(" ORDER BY ts DESC LIMIT 1 BY change_id LIMIT ?"), sql);
+        assertEquals(List.of(7L, from.toEpochMilli(), to.toEpochMilli(), "DEPLOY", "CONFIG", 2000), q.params());
+        ClickHouseExecutor.validate(q);
+        assertEquals(2000, b.changeHistory(QueryScope.of(List.of(7L), from, to), List.of("DEPLOY"), 9_999).params().getLast());
+        assertEquals(1, b.changeHistory(QueryScope.of(List.of(7L), from, to), List.of("DEPLOY"), -3).params().getLast());
     }
 
     @Test

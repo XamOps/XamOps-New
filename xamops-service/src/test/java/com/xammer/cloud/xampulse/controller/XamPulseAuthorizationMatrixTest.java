@@ -34,7 +34,9 @@ class XamPulseAuthorizationMatrixTest {
     /** Endpoints that are not session endpoints. */
     private static final Set<String> NO_ROLE = Set.of("XamPulseStatusController", "XamPulseIngestAuthController",
             // agent API (token or STS proof checked in the handler) and the public install script
-            "XamPulseAgentController", "XamPulseInstallController");
+            "XamPulseAgentController", "XamPulseInstallController",
+            // change ingest from CI/CD (change token checked in the handler)
+            "XamPulseChangeIngestController");
 
     private List<Class<?>> controllers() throws Exception {
         ClassPathScanningCandidateComponentProvider p = new ClassPathScanningCandidateComponentProvider(false);

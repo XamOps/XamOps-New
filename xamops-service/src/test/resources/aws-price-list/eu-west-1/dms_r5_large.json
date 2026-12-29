@@ -1,0 +1,106 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Multiple",
+    "clockSpeed": "Up to 3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "N/A",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "r5.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "10 Gigabit",
+    "operation": "CreateDMSInstance",
+    "physicalProcessor": "Intel Xeon Platinum 8000",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "N/A",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storage": "EBS Only",
+    "usagetype": "EU-Multi-AZUsg:dms.r5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Replication Server",
+   "sku": "4T9M7AGEP9VCJBED"
+  },
+  "terms": {
+   "OnDemand": {
+    "4T9M7AGEP9VCJBED.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4T9M7AGEP9VCJBED.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.46 per On Demand DMS r5.large Multi-AZ Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4600000000"
+       },
+       "rateCode": "4T9M7AGEP9VCJBED.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4T9M7AGEP9VCJBED",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Single",
+    "clockSpeed": "Up to 3.1 GHz",
+    "currentGeneration": "Yes",
+    "dedicatedEbsThroughput": "N/A",
+    "enhancedNetworkingSupported": "Yes",
+    "instanceFamily": "Memory optimized",
+    "instanceType": "r5.large",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16 GiB",
+    "networkPerformance": "10 Gigabit",
+    "operation": "CreateDMSInstance",
+    "physicalProcessor": "Intel Xeon Platinum 8000",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "N/A",
+    "regionCode": "eu-west-1",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storage": "EBS Only",
+    "usagetype": "EU-InstanceUsg:dms.r5.large",
+    "vcpu": "2"
+   },
+   "productFamily": "Replication Server",
+   "sku": "TQAMTPZP2RZNNZH8"
+  },
+  "terms": {
+   "OnDemand": {
+    "TQAMTPZP2RZNNZH8.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TQAMTPZP2RZNNZH8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.23 per On Demand DMS r5.large Instance Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2300000000"
+       },
+       "rateCode": "TQAMTPZP2RZNNZH8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TQAMTPZP2RZNNZH8",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

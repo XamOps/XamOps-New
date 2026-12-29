@@ -127,6 +127,7 @@ class XamPulseWiringTest {
         @Bean com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository r16() { return mock(com.xammer.cloud.xampulse.repository.XpReleaseHaltRepository.class); }
         @Bean XpPredefinedAlertStateRepository r17() { return mock(XpPredefinedAlertStateRepository.class); }
         @Bean com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository r18() { return mock(com.xammer.cloud.xampulse.repository.XpPredefinedAlertSettingRepository.class); }
+        @Bean XpChangeIngestTokenRepository r19() { return mock(XpChangeIngestTokenRepository.class); }
         // The application's JPA transaction manager (the stack watcher runs its target updates in a transaction).
         @Bean org.springframework.transaction.PlatformTransactionManager transactionManager() { return mock(org.springframework.transaction.PlatformTransactionManager.class); }
         // slice B (onboarding / agent enrolment) collaborators from the rest of the application

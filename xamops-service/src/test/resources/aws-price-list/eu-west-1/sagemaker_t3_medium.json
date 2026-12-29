@@ -1,0 +1,713 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster-Reserved",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Cluster",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "up to 5 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Cluster-Reserved",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Cluster:ml.t3.medium-Reserved",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "2N9TRP8Q5XABUWQM"
+  },
+  "terms": {
+   "OnDemand": {
+    "2N9TRP8Q5XABUWQM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2N9TRP8Q5XABUWQM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.055 per Hrs for uster:ml.t3.medium-Reserved in Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "2N9TRP8Q5XABUWQM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2N9TRP8Q5XABUWQM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSessionGateway",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RSessionGateway",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RSessionGateway",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-RStudio:RSessionGateway-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "2SYCJ4R73E9Q7APX"
+  },
+  "terms": {
+   "OnDemand": {
+    "2SYCJ4R73E9Q7APX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2SYCJ4R73E9Q7APX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per RStudio:RSessionGateway ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "2SYCJ4R73E9Q7APX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2SYCJ4R73E9Q7APX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RServer",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RServer",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RServer",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-RStudio:RServer-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "4YX96H8TMWNJRCE5"
+  },
+  "terms": {
+   "OnDemand": {
+    "4YX96H8TMWNJRCE5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4YX96H8TMWNJRCE5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 per RStudio:RServer ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "4YX96H8TMWNJRCE5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4YX96H8TMWNJRCE5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "studio-codeeditor",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "studio-codeeditor",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Studio:CodeEditor-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "6M9XDRQUDA7646VH"
+  },
+  "terms": {
+   "OnDemand": {
+    "6M9XDRQUDA7646VH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6M9XDRQUDA7646VH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per CodeEditor ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "6M9XDRQUDA7646VH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6M9XDRQUDA7646VH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Hosting",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Hosting",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Hosting",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Host:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "84GJ8VXHFGU2FUCU"
+  },
+  "terms": {
+   "OnDemand": {
+    "84GJ8VXHFGU2FUCU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "84GJ8VXHFGU2FUCU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05472 per hour for Hosting ml.t3.medium in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0547200000"
+       },
+       "rateCode": "84GJ8VXHFGU2FUCU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "84GJ8VXHFGU2FUCU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "component": "Cluster",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Cluster",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "up to 5 gbps",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Xeon Platinum",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Cluster",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Cluster:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "8P9ST4CJPS3VNAHH"
+  },
+  "terms": {
+   "OnDemand": {
+    "8P9ST4CJPS3VNAHH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8P9ST4CJPS3VNAHH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.055 per Hrs for uster:ml.t3.medium in Europe (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "8P9ST4CJPS3VNAHH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8P9ST4CJPS3VNAHH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Studio-Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Notebook",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "N/A",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Studio:KernelGateway-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "A38SAQMR49J3KDC5"
+  },
+  "terms": {
+   "OnDemand": {
+    "A38SAQMR49J3KDC5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A38SAQMR49J3KDC5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per Studio-Notebook ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "A38SAQMR49J3KDC5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "A38SAQMR49J3KDC5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Notebook",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Notebk:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "BQBK4AQJFJ8MRJN9"
+  },
+  "terms": {
+   "OnDemand": {
+    "BQBK4AQJFJ8MRJN9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BQBK4AQJFJ8MRJN9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per Notebook ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "BQBK4AQJFJ8MRJN9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "BQBK4AQJFJ8MRJN9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "3.1 GHz",
+    "component": "RStudio:RSession",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-RSession",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "RStudio:RSession",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-RStudio:RSession-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "K2553C2Y9WYJHZQA"
+  },
+  "terms": {
+   "OnDemand": {
+    "K2553C2Y9WYJHZQA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K2553C2Y9WYJHZQA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per RStudio:RSession ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "K2553C2Y9WYJHZQA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "K2553C2Y9WYJHZQA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "studio-jupyterlab",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Studio-JupyterLab",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Studio:JupyterLab-ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "RWQKY99JDX26494H"
+  },
+  "terms": {
+   "OnDemand": {
+    "RWQKY99JDX26494H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RWQKY99JDX26494H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per JupyterLab ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "RWQKY99JDX26494H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RWQKY99JDX26494H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "AsyncInf",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-asyncinf",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "AsyncInf",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-AsyncInf:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "WQP4R943A6XASA5D"
+  },
+  "terms": {
+   "OnDemand": {
+    "WQP4R943A6XASA5D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WQP4R943A6XASA5D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05472 per hour for AsyncInf ml.t3.medium in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0547200000"
+       },
+       "rateCode": "WQP4R943A6XASA5D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WQP4R943A6XASA5D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Processing",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Processing",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Processing",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-Processing:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "WTJFQ48ASSPSBNNP"
+  },
+  "terms": {
+   "OnDemand": {
+    "WTJFQ48ASSPSBNNP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WTJFQ48ASSPSBNNP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.055 per Processing ml.t3.medium hour in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0550000000"
+       },
+       "rateCode": "WTJFQ48ASSPSBNNP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WTJFQ48ASSPSBNNP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Training-Debug-Free-Tier",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "0",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-TrainDebugFreeTier",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Low to Moderate",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "None",
+    "platoinstancename": "t3",
+    "platoinstancetype": "TrainDebugFreeTier",
+    "processorArchitecture": "64-bit",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "EU-TrainDebugFreeTier:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "WZFQBX8EWSVB2JAD"
+  },
+  "terms": {
+   "OnDemand": {
+    "WZFQBX8EWSVB2JAD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WZFQBX8EWSVB2JAD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 for SageMaker Debugger Built-in Rule Instance",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "WZFQBX8EWSVB2JAD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WZFQBX8EWSVB2JAD",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

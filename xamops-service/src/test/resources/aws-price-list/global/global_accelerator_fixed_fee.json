@@ -1,0 +1,42 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "General",
+    "feeDescription": "Fixed fee for every hour or partial hour that your accelerator runs",
+    "location": "Any",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "",
+    "servicecode": "AWSGlobalAccelerator",
+    "servicename": "AWS Global Accelerator",
+    "usagetype": "Global-Accelerator-fixed-fee"
+   },
+   "productFamily": "AWS Global Accelerator",
+   "sku": "CCPK7CE8AERPKWBM"
+  },
+  "terms": {
+   "OnDemand": {
+    "CCPK7CE8AERPKWBM.JRTCKXETXF": {
+     "effectiveDate": "2024-06-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CCPK7CE8AERPKWBM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "Fixed fee for every hour or partial hour that your accelerator runs",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "CCPK7CE8AERPKWBM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Accelerator-Hours"
+      }
+     },
+     "sku": "CCPK7CE8AERPKWBM",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -89,4 +89,11 @@ class ChatCardTest {
     void recentChangeHookIsEmptyForNow() {
         assertNull(ChatCard.recentChangeLine(n("FIRED", "HIGH", null)));
     }
+
+    @Test
+    void recentChangeHookReturnsTheAttachedLine() {
+        String line = "Recent change: Deploy checkout-api v1.42 (12 min before)";
+        assertEquals(line, ChatCard.recentChangeLine(n("FIRED", "HIGH", null).withRecentChange(line)));
+        assertNull(ChatCard.recentChangeLine(n("FIRED", "HIGH", null).withRecentChange("  ")));
+    }
 }

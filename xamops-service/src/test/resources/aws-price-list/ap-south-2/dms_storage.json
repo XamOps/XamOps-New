@@ -1,0 +1,88 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Multiple",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxVolumeSize": "6 TB",
+    "minVolumeSize": "50 GB",
+    "operation": "CreateDMSInstance",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storageMedia": "SSD",
+    "usagetype": "APS5-DMS:Multi-AZ-GP2-Storage",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Replication Storage",
+   "sku": "MHMAGJSKUQ29H6AK"
+  },
+  "terms": {
+   "OnDemand": {
+    "MHMAGJSKUQ29H6AK.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MHMAGJSKUQ29H6AK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.23 per GB-month of provisioned GP2 storage for Multi-AZ deployments",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2300000000"
+       },
+       "rateCode": "MHMAGJSKUQ29H6AK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MHMAGJSKUQ29H6AK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityZone": "Single",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "maxVolumeSize": "6 TB",
+    "minVolumeSize": "50 GB",
+    "operation": "CreateDMSInstance",
+    "regionCode": "ap-south-2",
+    "servicecode": "AWSDatabaseMigrationSvc",
+    "servicename": "AWS Database Migration Service",
+    "storageMedia": "SSD",
+    "usagetype": "APS5-DMS:GP2-Storage",
+    "volumeType": "General Purpose"
+   },
+   "productFamily": "Replication Storage",
+   "sku": "NY2H97YGYGVEVYE8"
+  },
+  "terms": {
+   "OnDemand": {
+    "NY2H97YGYGVEVYE8.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NY2H97YGYGVEVYE8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.12 per GB-month of provisioned GP2 storage",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1200000000"
+       },
+       "rateCode": "NY2H97YGYGVEVYE8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "NY2H97YGYGVEVYE8",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

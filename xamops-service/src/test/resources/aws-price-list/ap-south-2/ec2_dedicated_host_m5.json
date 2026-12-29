@@ -1,0 +1,128 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "AllocatedHost",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "ecu": "NA",
+    "enhancedNetworkingSupported": "Yes",
+    "gpuMemory": "NA",
+    "instanceCapacity-12xlarge": "2",
+    "instanceCapacity-24xlarge": "1",
+    "instanceCapacity-2xlarge": "12",
+    "instanceCapacity-4xlarge": "6",
+    "instanceCapacity-Large": "48",
+    "instanceCapacity-Xlarge": "24",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "m5",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "No License required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "NA",
+    "networkPerformance": "NA",
+    "normalizationSizeFactor": "NA",
+    "operatingSystem": "Linux",
+    "operation": "RunInstances",
+    "physicalCores": "48",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "NA",
+    "tenancy": "Reserved",
+    "usagetype": "APS5-ReservedHostUsage:m5",
+    "vcpu": "96",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Dedicated Host",
+   "sku": "US43J3DEPD3YQZFF"
+  },
+  "terms": {
+   "OnDemand": {}
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "availabilityzone": "NA",
+    "capacitystatus": "AllocatedHost",
+    "classicnetworkingsupport": "false",
+    "clockSpeed": "3.1 GHz",
+    "currentGeneration": "Yes",
+    "ecu": "NA",
+    "enhancedNetworkingSupported": "Yes",
+    "gpuMemory": "NA",
+    "instanceCapacity-12xlarge": "2",
+    "instanceCapacity-24xlarge": "1",
+    "instanceCapacity-2xlarge": "12",
+    "instanceCapacity-4xlarge": "6",
+    "instanceCapacity-Large": "48",
+    "instanceCapacity-Xlarge": "24",
+    "instanceFamily": "General purpose",
+    "instanceFamilyCategory": "General Purpose",
+    "instanceType": "m5",
+    "intelAvx2Available": "Yes",
+    "intelAvxAvailable": "Yes",
+    "intelTurboAvailable": "Yes",
+    "licenseModel": "No License required",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "marketoption": "OnDemand",
+    "memory": "NA",
+    "networkPerformance": "NA",
+    "normalizationSizeFactor": "NA",
+    "operatingSystem": "Linux",
+    "operation": "RunInstances",
+    "physicalCores": "48",
+    "physicalProcessor": "Intel Xeon Platinum 8175",
+    "preInstalledSw": "NA",
+    "processorArchitecture": "64-bit",
+    "processorFeatures": "Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonEC2",
+    "servicename": "Amazon Elastic Compute Cloud",
+    "storage": "NA",
+    "tenancy": "Host",
+    "usagetype": "APS5-HostUsage:m5",
+    "vcpu": "96",
+    "vpcnetworkingsupport": "true"
+   },
+   "productFamily": "Dedicated Host",
+   "sku": "UTKWEND4DFFEHUUS"
+  },
+  "terms": {
+   "OnDemand": {
+    "UTKWEND4DFFEHUUS.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UTKWEND4DFFEHUUS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.333 per On Demand M5 Dedicated Host Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.3330000000"
+       },
+       "rateCode": "UTKWEND4DFFEHUUS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UTKWEND4DFFEHUUS",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

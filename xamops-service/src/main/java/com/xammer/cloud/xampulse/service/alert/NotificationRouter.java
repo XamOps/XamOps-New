@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Decides whether and where a notification goes. Silences suppress delivery (the incident still exists), repeats of
@@ -31,6 +32,9 @@ public class NotificationRouter {
 
     public record Result(Status status, int delivered, int failed) {}
 
+    /** The channel kinds whose cards show the "Recent change" line; the lookup runs only when one is a target. */
+    private static final Set<String> CHAT_KINDS = Set.of("SLACK", "TEAMS", "GOOGLE_CHAT");
+
     private final ChannelService channels;
     private final Cache<String, Instant> lastSent = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofHours(24)).maximumSize(100_000).build();
@@ -38,6 +42,8 @@ public class NotificationRouter {
     private AlertRecipientService recipients;
     /** Sends chat and webhook messages off the caller's thread; absent in unit tests, which then send inline. */
     private NotificationDispatcher dispatcher;
+    /** Adds the "Recent change" line to FIRED chat alerts; absent when XamPulse is off and in most unit tests. */
+    private RecentChangeLookup recentChanges;
 
     public NotificationRouter(ChannelService channels) {
         this.channels = channels;
@@ -51,6 +57,11 @@ public class NotificationRouter {
     @Autowired(required = false)
     public void setDispatcher(NotificationDispatcher dispatcher) {
         this.dispatcher = dispatcher;
+    }
+
+    @Autowired(required = false)
+    public void setRecentChanges(RecentChangeLookup recentChanges) {
+        this.recentChanges = recentChanges;
     }
 
     /** Sends to channelIds as they are, email channels included (the archive alerts, which nobody picks recipients for). */
@@ -95,6 +106,8 @@ public class NotificationRouter {
         int bad = 0;
         // Looked up once, at the first email channel: who a rule without recipients of its own emails instead.
         List<String> primary = null;
+        // Looked up once, at the first chat channel: the notification with its "Recent change" line.
+        Notification chat = null;
         for (Long id : noChannels ? List.<Long>of() : channelIds) {
             try {
                 String kind = channels.kindOf(id, accountId);
@@ -116,7 +129,10 @@ public class NotificationRouter {
                     bad++;
                     continue;
                 }
-                if (sendOne(id, kind, cfg, n, "rule=" + ruleId)) {
+                if (CHAT_KINDS.contains(kind) && chat == null) {
+                    chat = withChange(accountId, n, now);
+                }
+                if (sendOne(id, kind, cfg, CHAT_KINDS.contains(kind) ? chat : n, "rule=" + ruleId)) {
                     ok++;
                 } else {
                     bad++;
@@ -215,12 +231,30 @@ public class NotificationRouter {
             if (kind == null || cfg == null) {
                 return new Result(Status.FAILED, 0, 1);
             }
-            channels.sender(kind).send(cfg, n);
+            channels.sender(kind).send(cfg, CHAT_KINDS.contains(kind) ? withChange(accountId, n, Instant.now()) : n);
             return new Result(Status.SENT, 1, 0);
         } catch (Exception e) {
             log.warn("XamPulse predefined notification failed incident={} channel={} reason={}",
                     n.incidentId(), channelId, e.getClass().getSimpleName());
             return new Result(Status.FAILED, 0, 1);
+        }
+    }
+
+    /**
+     * A FIRED alert of the routed account with its "Recent change" line, when the lookup has one. Any other kind, a
+     * notification of another account, or a failed lookup is sent as it is. Called only for a Slack, Teams or Google
+     * Chat target: email and webhook payloads never carry the line, so they do not wait for the lookup.
+     */
+    private Notification withChange(Long accountId, Notification n, Instant now) {
+        if (recentChanges == null || !"FIRED".equals(n.kind()) || accountId == null || !accountId.equals(n.accountId())) {
+            return n;
+        }
+        try {
+            return recentChanges.lineFor(accountId, n.instanceId(), n.at() != null ? n.at() : now)
+                    .map(n::withRecentChange).orElse(n);
+        } catch (RuntimeException e) {
+            log.warn("XamPulse recent change line skipped reason={}", e.getClass().getSimpleName());
+            return n;
         }
     }
 

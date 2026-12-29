@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * {@link PriceListSource} over the GetProducts responses recorded live in {@code src/test/resources/aws-price-list}.
  * The recordings used broad filters, so this applies a query's own filters the way GetProducts does:
  * {@code TERM_MATCH} is an equal value, {@code CONTAINS} a substring, both ignoring case;
- * {@code productFamily} is the product's family, any other field an attribute.
+ * {@code productFamily} is the product's family, any other field an attribute. A {@link PriceQuery#GLOBAL}
+ * query is answered from the {@code global} recordings, made without a region filter.
  */
 public final class FixturePriceListSource implements PriceListSource {
 
@@ -84,8 +85,10 @@ public final class FixturePriceListSource implements PriceListSource {
         List<String> out = new ArrayList<>();
         for (JsonNode p : byRegion.getOrDefault(query.regionCode(), List.of())) {
             JsonNode attributes = p.path("product").path("attributes");
+            // A global query sends no regionCode filter (see SdkPriceListSource); the selector keeps the
+            // products with none.
             if (!query.serviceCode().equals(attributes.path("servicecode").asText())
-                    || !query.regionCode().equals(attributes.path("regionCode").asText())) {
+                    || (!query.global() && !query.regionCode().equals(attributes.path("regionCode").asText()))) {
                 continue;
             }
             boolean matches = true;

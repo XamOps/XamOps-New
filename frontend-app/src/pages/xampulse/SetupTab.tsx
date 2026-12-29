@@ -20,6 +20,7 @@ import { TRACING } from '../../components/XamPulse/setup/tracing';
 import type { XpCollectionLevel, XpInstanceCandidate, XpLogSource, XpSetupOverview, XpSetupPlanResponse } from '../../types/xampulse';
 import { TraceSetupHelp } from '../../components/XamPulse/apm/TraceSetupHelp';
 import { AzureSetup } from '../../components/XamPulse/setup/AzureSetup';
+import { ChangeEventsCard } from '../../components/XamPulse/changes/ChangeEventsCard';
 import { isAzureAccount, isAzureHost } from '../../utils/xampulse/hostIds';
 
 type Sub = 'connect' | 'sources' | 'agents' | 'storage' | 'trust' | 'usage' | 'audit';
@@ -410,6 +411,7 @@ const SetupTab: React.FC = () => {
             <TraceHeadersSwitch accountId={account.cloudAccountId} o={setup.data} admin={admin} />
             <TraceSetupHelp />
           </Card>
+          <ChangeEventsCard accountId={account.cloudAccountId} admin={admin} />
         </>
       )}
       {sub === 'agents' && <AgentsView accountId={account.cloudAccountId} admin={admin} />}

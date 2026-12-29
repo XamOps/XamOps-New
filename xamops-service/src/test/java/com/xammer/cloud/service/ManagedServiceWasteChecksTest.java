@@ -1124,10 +1124,13 @@ class ManagedServiceWasteChecksTest {
 
     /**
      * GetMetricData answers each query from the series with its namespace, name and exact dimension set
-     * (one value per day, as a daily period returns); ListMetrics lists every series of a namespace and name.
+     * (one value per day, as a daily period returns, each with its day's timestamp); ListMetrics lists
+     * every series of a namespace and name.
      */
     static final class FakeCloudWatch {
-        private record Series(String namespace, String metric, Map<String, String> dims, List<Double> daily) { }
+        /** {@code daily} values, the last one {@code endDaysAgo} days before the request's end. */
+        private record Series(String namespace, String metric, Map<String, String> dims, List<Double> daily,
+                              int endDaysAgo) { }
 
         final CloudWatchClient client = mock(CloudWatchClient.class, CALLS_REAL_METHODS);
         private final List<Series> series = Collections.synchronizedList(new ArrayList<>());
@@ -1140,11 +1143,16 @@ class ManagedServiceWasteChecksTest {
                     Metric m = q.metricStat().metric();
                     Map<String, String> dims = m.dimensions().stream()
                             .collect(Collectors.toMap(Dimension::name, Dimension::value));
-                    List<Double> values = series.stream()
+                    Series found = series.stream()
                             .filter(s -> s.namespace().equals(m.namespace()) && s.metric().equals(m.metricName())
                                     && s.dims().equals(dims))
-                            .findFirst().map(Series::daily).orElse(List.of());
-                    results.add(MetricDataResult.builder().id(q.id()).values(values).build());
+                            .findFirst().orElse(null);
+                    List<Double> values = found == null ? List.of() : found.daily();
+                    List<Instant> timestamps = new ArrayList<>();
+                    for (int i = 0; i < values.size(); i++) {
+                        timestamps.add(req.endTime().minus(found.endDaysAgo() + values.size() - i, ChronoUnit.DAYS));
+                    }
+                    results.add(MetricDataResult.builder().id(q.id()).values(values).timestamps(timestamps).build());
                 }
                 return GetMetricDataResponse.builder().metricDataResults(results).build();
             }).when(client).getMetricData(any(GetMetricDataRequest.class));
@@ -1163,8 +1171,13 @@ class ManagedServiceWasteChecksTest {
         }
 
         void put(String namespace, String metric, Map<String, String> dims, double... daily) {
+            putEnding(namespace, metric, dims, 0, daily);
+        }
+
+        /** A series whose last day is {@code endDaysAgo} days before the window's end. */
+        void putEnding(String namespace, String metric, Map<String, String> dims, int endDaysAgo, double... daily) {
             series.add(new Series(namespace, metric, Map.copyOf(dims),
-                    Arrays.stream(daily).boxed().collect(Collectors.toList())));
+                    Arrays.stream(daily).boxed().collect(Collectors.toList()), endDaysAgo));
         }
 
         void clear() {

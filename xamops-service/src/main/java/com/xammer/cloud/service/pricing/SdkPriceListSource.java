@@ -36,7 +36,10 @@ public class SdkPriceListSource implements PriceListSource {
     @Override
     public List<String> getProducts(PriceQuery query) {
         List<Filter> filters = new ArrayList<>();
-        filters.add(Filter.builder().type(FilterType.TERM_MATCH).field("regionCode").value(query.regionCode()).build());
+        if (!query.global()) {
+            filters.add(Filter.builder().type(FilterType.TERM_MATCH).field("regionCode").value(query.regionCode())
+                    .build());
+        }
         for (PriceQuery.Filter f : query.filters()) {
             filters.add(Filter.builder()
                     .type(f.type() == PriceQuery.FilterType.CONTAINS ? FilterType.CONTAINS : FilterType.TERM_MATCH)

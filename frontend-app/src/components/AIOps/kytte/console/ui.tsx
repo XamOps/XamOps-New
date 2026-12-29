@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useContext, useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import { Link } from 'react-router-dom';
 import { fmtAgo } from '../shared';
+import { useOptionalTopbarDispatch } from '../../../../contexts/TopbarContext';
+import { KytteDataContext } from './data';
 
 /**
  * The building blocks of the Agent Observability console, styled after the Kytte console so the two
@@ -9,7 +11,8 @@ import { fmtAgo } from '../shared';
  * blue accent. Colours live here only.
  */
 export const C = {
-  paper: 'bg-[#FCFBF8]',
+  // White, like every other XamOps page: the console is part of XamOps, not a framed app inside it.
+  paper: 'bg-white',
   surface: 'bg-[#F7F6F2]',
   border: 'border-[#E6E4E0]',
   divide: 'divide-[#E6E4E0]',
@@ -26,45 +29,91 @@ export const BASE = '/aiops/agent-observability';
 
 export type Crumb = { label: string; to?: string; icon?: string };
 
+/** "Updated 2m ago" and Refresh, for the XamOps top bar. Rendered by the top bar, so it takes its data as props. */
+const TopbarStatus: React.FC<{ actions?: React.ReactNode; loadedAt: Date | null; loading: boolean; reload?: () => void }> = ({ actions, loadedAt, loading, reload }) => (
+  <div className="flex items-center gap-3">
+    {actions}
+    {reload && (
+      <>
+        <span className="text-[11px] text-[rgba(0,0,0,0.45)] whitespace-nowrap" title={loadedAt?.toLocaleString()}>
+          Updated {loadedAt ? fmtAgo(loadedAt.getTime()) : '-'}
+        </span>
+        <button onClick={reload} disabled={loading} title="Refresh" aria-label="Refresh agent data"
+          className="flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-[rgba(0,0,0,0.6)] bg-[rgba(0,0,0,0.04)] border border-[rgba(0,0,0,0.08)] rounded-md hover:bg-[rgba(0,0,0,0.06)] transition-colors disabled:opacity-50">
+          <Icon icon="lucide:refresh-cw" width={13} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </>
+    )}
+  </div>
+);
+
+/**
+ * A console page's header, shown in the XamOps top bar rather than as a header of its own: the title and a
+ * plain-text subtitle become the top bar's title and subtitle, the badge sits beside the title, and the page's
+ * controls join "Updated" and Refresh on the right. The page list is in the XamOps sidebar, so list pages
+ * render nothing here. A detail page keeps a slim line above its content: a link back to its list, and any
+ * detail that is more than text (ids, pills, links).
+ */
 export const PageHeader: React.FC<{
   crumbs: Crumb[];
   title: React.ReactNode;
+  /** The top bar's title when `title` is not plain text. Defaults to the last crumb. */
+  titleText?: string;
   subtitle?: React.ReactNode;
   badge?: React.ReactNode;
   actions?: React.ReactNode;
   above?: React.ReactNode;
-}> = ({ crumbs, title, subtitle, badge, actions, above }) => (
-  <header className={`px-6 pt-4 pb-4 border-b ${C.border}`}>
-    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] mb-2">
-      <Link to={BASE} className={`inline-flex items-center gap-1 ${C.brand} hover:underline`}>
-        <Icon icon="lucide:house" width={13} /> Dashboard
-      </Link>
-      {crumbs.map((c, i) => (
-        <React.Fragment key={`${c.label}-${i}`}>
-          <Icon icon="lucide:chevron-right" width={13} className={C.quiet} />
-          {c.to ? (
-            <Link to={c.to} className={`inline-flex items-center gap-1 ${C.brand} hover:underline`}>
-              {c.icon && <Icon icon={c.icon} width={13} />}{c.label}
+}> = ({ crumbs, title, titleText, subtitle, badge, actions, above }) => {
+  const topbar = useOptionalTopbarDispatch();
+  const data = useContext(KytteDataContext);
+  const text = typeof title === 'string' ? title : (titleText ?? crumbs[crumbs.length - 1]?.label ?? 'Agent Observability');
+  const subtitleText = typeof subtitle === 'string' ? subtitle : null;
+
+  useEffect(() => {
+    topbar?.setTitle(text);
+    topbar?.setSubtitle(subtitleText);
+  }, [topbar, text, subtitleText]);
+  // Nodes are new on every render (their handlers close over page state), so they are pushed each time. The
+  // dispatch-only hook means the page never re-renders when the bar does, so this cannot loop.
+  useEffect(() => {
+    topbar?.setTitleAdornment(badge ?? null);
+    topbar?.setActions(<TopbarStatus actions={actions} loadedAt={data?.loadedAt ?? null} loading={!!data?.loading} reload={data?.reload} />);
+  });
+  useEffect(() => () => {
+    topbar?.setTitle(null);
+    topbar?.setSubtitle(null);
+    topbar?.setTitleAdornment(null);
+    topbar?.clearActions();
+  }, [topbar]);
+
+  const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : null;
+  const richSubtitle = subtitle != null && typeof subtitle !== 'string' ? subtitle : null;
+  // Outside a TopbarProvider (a page rendered on its own) there is no bar to carry the title, so it stays here.
+  const ownTitle = !topbar;
+  if (!parent && !above && !richSubtitle && !ownTitle) return null;
+  return (
+    <div className={`px-6 pt-4 text-[12px] ${C.muted}`}>
+      {(parent || above) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {parent?.to && (
+            <Link to={parent.to} className={`inline-flex items-center gap-1 ${C.brand} hover:underline`}>
+              <Icon icon="lucide:arrow-left" width={13} />{parent.label}
             </Link>
-          ) : (
-            <span className={`inline-flex items-center gap-1 ${C.text}`}>{c.icon && <Icon icon={c.icon} width={13} />}{c.label}</span>
           )}
-        </React.Fragment>
-      ))}
-    </nav>
-    {above && <p className={`text-[11px] ${C.muted} mb-0.5`}>{above}</p>}
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <h1 className={`text-[22px] leading-7 font-semibold ${C.strong} truncate`}>{title}</h1>
-          {badge}
+          {above && <span className="text-[11px]">{above}</span>}
         </div>
-        {subtitle && <p className={`mt-1 text-[13px] ${C.muted}`}>{subtitle}</p>}
-      </div>
-      {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+      )}
+      {ownTitle && (
+        <div className="mt-1 flex items-center gap-2">
+          <h1 className={`text-[20px] font-semibold ${C.strong} truncate`}>{title}</h1>
+          {badge}
+          {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+        </div>
+      )}
+      {(richSubtitle || (ownTitle && subtitleText)) && <div className="mt-1.5">{richSubtitle ?? subtitleText}</div>}
     </div>
-  </header>
-);
+  );
+};
 
 export const Segmented: React.FC<{ options: { key: string; label: string }[]; value: string; onChange: (k: string) => void; label: string }> = ({ options, value, onChange, label }) => (
   <div role="radiogroup" aria-label={label} className={`inline-flex p-0.5 rounded-md border ${C.border} ${C.surface}`}>

@@ -1,0 +1,282 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-NONE",
+    "endpoint": "SFTP-Protocol-Hours",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:S3",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "USE1-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "4D8PEFFNWYG7MPE7"
+  },
+  "terms": {
+   "OnDemand": {
+    "4D8PEFFNWYG7MPE7.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4D8PEFFNWYG7MPE7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "4D8PEFFNWYG7MPE7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "4D8PEFFNWYG7MPE7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None-EFS",
+    "endpoint": "FTPS-Hours-EFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:EFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "USE1-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "68238CJXMMGQPGBM"
+  },
+  "terms": {
+   "OnDemand": {
+    "68238CJXMMGQPGBM.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "68238CJXMMGQPGBM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "68238CJXMMGQPGBM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "68238CJXMMGQPGBM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "AS2-None",
+    "endpoint": "AS2-Hours",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "AS2-HTTP:S3",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "USE1-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "PM56EXU73VCC54JW"
+  },
+  "terms": {
+   "OnDemand": {
+    "PM56EXU73VCC54JW.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PM56EXU73VCC54JW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3/hour for AS2:HTTP in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "PM56EXU73VCC54JW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "PM56EXU73VCC54JW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None-EFS",
+    "endpoint": "FTP-Hours-EFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "FTP:EFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "USE1-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "TPQMZRCKMTSEQTJK"
+  },
+  "terms": {
+   "OnDemand": {
+    "TPQMZRCKMTSEQTJK.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TPQMZRCKMTSEQTJK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "TPQMZRCKMTSEQTJK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "TPQMZRCKMTSEQTJK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTP-None",
+    "endpoint": "FTP-Protocol-Hours",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "FTP:S3",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "USE1-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "XSG9BXMKKN9VCC5R"
+  },
+  "terms": {
+   "OnDemand": {
+    "XSG9BXMKKN9VCC5R.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XSG9BXMKKN9VCC5R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTP in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "XSG9BXMKKN9VCC5R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "XSG9BXMKKN9VCC5R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "SFTP-None-EFS",
+    "endpoint": "SFTP-Hours-EFS",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "SFTP:EFS",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "USE1-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "XXKP8KZPMKJF7ZXF"
+  },
+  "terms": {
+   "OnDemand": {
+    "XXKP8KZPMKJF7ZXF.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XXKP8KZPMKJF7ZXF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for SFTP in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "XXKP8KZPMKJF7ZXF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "XXKP8KZPMKJF7ZXF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "data": "FTPS-None",
+    "endpoint": "FTPS-Protocol-Hours",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "FTPS:S3",
+    "regionCode": "us-east-1",
+    "servicecode": "AWSTransfer",
+    "servicename": "AWS Transfer Family",
+    "usagetype": "USE1-ProtocolHours"
+   },
+   "productFamily": "AWS Transfer Family",
+   "sku": "Y9N6Z7B9Y3EK8M3T"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y9N6Z7B9Y3EK8M3T.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y9N6Z7B9Y3EK8M3T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.3 per Hour for FTPS in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "Y9N6Z7B9Y3EK8M3T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "Y9N6Z7B9Y3EK8M3T",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

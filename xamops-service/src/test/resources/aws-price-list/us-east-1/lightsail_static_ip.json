@@ -1,0 +1,53 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "Lightsail unused static IP",
+    "groupDescription": "Number of unused Lightsail static IP hours",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "usagetype": "USE1-UnusedStaticIP"
+   },
+   "productFamily": "Lightsail Networking",
+   "sku": "AN2XXQRRVQ6EEWZX"
+  },
+  "terms": {
+   "OnDemand": {
+    "AN2XXQRRVQ6EEWZX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "AN2XXQRRVQ6EEWZX.JRTCKXETXF.8EEUB22XNJ": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00 / hour of Static IP address not attached to an instance (first hour free)",
+       "endRange": "1",
+       "pricePerUnit": {
+        "USD": "0.0000000000"
+       },
+       "rateCode": "AN2XXQRRVQ6EEWZX.JRTCKXETXF.8EEUB22XNJ",
+       "unit": "Hrs"
+      },
+      "AN2XXQRRVQ6EEWZX.JRTCKXETXF.JTU8TKNAMW": {
+       "appliesTo": [],
+       "beginRange": "1",
+       "description": "$0.005 / hour of Static IP address not attached to an instance",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "AN2XXQRRVQ6EEWZX.JRTCKXETXF.JTU8TKNAMW",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "AN2XXQRRVQ6EEWZX",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

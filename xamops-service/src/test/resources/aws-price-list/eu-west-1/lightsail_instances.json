@@ -1,0 +1,5070 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:32GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:32GB_win_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "29ADCV26ZQ7WRBJT"
+  },
+  "terms": {
+   "OnDemand": {
+    "29ADCV26ZQ7WRBJT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "29ADCV26ZQ7WRBJT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.34946 per hour of 32GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3494600000"
+       },
+       "rateCode": "29ADCV26ZQ7WRBJT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "29ADCV26ZQ7WRBJT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:Std_XL_8GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleUsage:Std_XL_8GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "2A4EAMU78H9ZD5S6"
+  },
+  "terms": {
+   "OnDemand": {
+    "2A4EAMU78H9ZD5S6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2A4EAMU78H9ZD5S6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.92 / hour of Standard XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.9200000000"
+       },
+       "rateCode": "2A4EAMU78H9ZD5S6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2A4EAMU78H9ZD5S6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:1GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "EU-BundleUsage:1GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "2C875SP2N62UFPUX"
+  },
+  "terms": {
+   "OnDemand": {
+    "2C875SP2N62UFPUX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2C875SP2N62UFPUX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01881 / Hour of 1GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0188100000"
+       },
+       "rateCode": "2C875SP2N62UFPUX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2C875SP2N62UFPUX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-BundleUsage:16GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "2N8DBXND9NXTYHJU"
+  },
+  "terms": {
+   "OnDemand": {
+    "2N8DBXND9NXTYHJU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2N8DBXND9NXTYHJU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.11290 / Hour of 16GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1129000000"
+       },
+       "rateCode": "2N8DBXND9NXTYHJU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2N8DBXND9NXTYHJU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:16GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "2YJQK53432JSGCG4"
+  },
+  "terms": {
+   "OnDemand": {
+    "2YJQK53432JSGCG4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2YJQK53432JSGCG4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22581 per Hr for ComputeOptimizedBundleUsage:16GB in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2258100000"
+       },
+       "rateCode": "2YJQK53432JSGCG4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "2YJQK53432JSGCG4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:0.5GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "30GB",
+    "usagetype": "EU-BundleUsage:0.5GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "3A3ZJ7B6PMBAVSJ3"
+  },
+  "terms": {
+   "OnDemand": {
+    "3A3ZJ7B6PMBAVSJ3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3A3ZJ7B6PMBAVSJ3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01075 / Hour of 0.5GB IPv6 bundle Instance (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0107500000"
+       },
+       "rateCode": "3A3ZJ7B6PMBAVSJ3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3A3ZJ7B6PMBAVSJ3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:Std_2XL_16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleUsage:Std_2XL_16GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "3R3AAYDT9B6HB4RT"
+  },
+  "terms": {
+   "OnDemand": {
+    "3R3AAYDT9B6HB4RT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3R3AAYDT9B6HB4RT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.16 / hour of Standard 2XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1600000000"
+       },
+       "rateCode": "3R3AAYDT9B6HB4RT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3R3AAYDT9B6HB4RT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:192GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:192GB_win_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "3YA3R2VUUFN77V7K"
+  },
+  "terms": {
+   "OnDemand": {
+    "3YA3R2VUUFN77V7K.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3YA3R2VUUFN77V7K.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.52688 per hour of 192GB IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5268800000"
+       },
+       "rateCode": "3YA3R2VUUFN77V7K.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "3YA3R2VUUFN77V7K",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:1GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "EU-BundleUsage:1GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "45TBZF73BG22CDVR"
+  },
+  "terms": {
+   "OnDemand": {
+    "45TBZF73BG22CDVR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "45TBZF73BG22CDVR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00672 / Hour of 1GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0067200000"
+       },
+       "rateCode": "45TBZF73BG22CDVR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "45TBZF73BG22CDVR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:1GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "EU-BundleUsage:1GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "4GWFNUF5BM6URWHH"
+  },
+  "terms": {
+   "OnDemand": {
+    "4GWFNUF5BM6URWHH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4GWFNUF5BM6URWHH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01612 / Hour of 1GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0161200000"
+       },
+       "rateCode": "4GWFNUF5BM6URWHH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4GWFNUF5BM6URWHH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:96GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:96GB_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "4KQTDARDRYG27GJV"
+  },
+  "terms": {
+   "OnDemand": {
+    "4KQTDARDRYG27GJV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4KQTDARDRYG27GJV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.50806 per Hr for ComputeOptimizedBundleUsage:96GB_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5080600000"
+       },
+       "rateCode": "4KQTDARDRYG27GJV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "4KQTDARDRYG27GJV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:96GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:96GB",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "56EB8N9E3UMA6SXH"
+  },
+  "terms": {
+   "OnDemand": {
+    "56EB8N9E3UMA6SXH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "56EB8N9E3UMA6SXH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.51344 per Hr for ComputeOptimizedBundleUsage:96GB in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5134400000"
+       },
+       "rateCode": "56EB8N9E3UMA6SXH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "56EB8N9E3UMA6SXH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:16GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "5AJ9EYU6YWV44FEA"
+  },
+  "terms": {
+   "OnDemand": {
+    "5AJ9EYU6YWV44FEA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5AJ9EYU6YWV44FEA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09946 per hour of 16GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0994600000"
+       },
+       "rateCode": "5AJ9EYU6YWV44FEA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5AJ9EYU6YWV44FEA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:GPU_XL_16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleUsage:GPU_XL_16GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "5D2XSQ4JK9SQY9X7"
+  },
+  "terms": {
+   "OnDemand": {
+    "5D2XSQ4JK9SQY9X7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5D2XSQ4JK9SQY9X7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.44 / hour of GPU XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.4400000000"
+       },
+       "rateCode": "5D2XSQ4JK9SQY9X7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5D2XSQ4JK9SQY9X7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:GPU_2XL_32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleUsage:GPU_2XL_32GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "5G9ZWPCWUAUCDS6H"
+  },
+  "terms": {
+   "OnDemand": {
+    "5G9ZWPCWUAUCDS6H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5G9ZWPCWUAUCDS6H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.74 / hour of GPU 2XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.7400000000"
+       },
+       "rateCode": "5G9ZWPCWUAUCDS6H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5G9ZWPCWUAUCDS6H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:144GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:144GB_IPv6",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "5X4MRWX5W88BQX93"
+  },
+  "terms": {
+   "OnDemand": {
+    "5X4MRWX5W88BQX93.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5X4MRWX5W88BQX93.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.26344 per Hr for ComputeOptimizedBundleUsage:144GB_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.2634400000"
+       },
+       "rateCode": "5X4MRWX5W88BQX93.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "5X4MRWX5W88BQX93",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:Std_2XL_16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleStoppedUsage:Std_2XL_16GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "6V3GWN7AGAG7SXPY"
+  },
+  "terms": {
+   "OnDemand": {
+    "6V3GWN7AGAG7SXPY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6V3GWN7AGAG7SXPY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped Standard 2XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "6V3GWN7AGAG7SXPY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6V3GWN7AGAG7SXPY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "2TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "1GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:1GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "40GB",
+    "usagetype": "EU-BundleUsage:1GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "6WHN6NX5RRBZ6BWX"
+  },
+  "terms": {
+   "OnDemand": {
+    "6WHN6NX5RRBZ6BWX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6WHN6NX5RRBZ6BWX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00940 / Hour of 1GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0094000000"
+       },
+       "rateCode": "6WHN6NX5RRBZ6BWX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "6WHN6NX5RRBZ6BWX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:GPU_2XL_32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleStoppedUsage:GPU_2XL_32GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "8HBXKDSGDEBZW4EH"
+  },
+  "terms": {
+   "OnDemand": {
+    "8HBXKDSGDEBZW4EH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8HBXKDSGDEBZW4EH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped GPU 2XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "8HBXKDSGDEBZW4EH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8HBXKDSGDEBZW4EH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:64GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:64GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "8M2BN7HGMFRB6UCE"
+  },
+  "terms": {
+   "OnDemand": {
+    "8M2BN7HGMFRB6UCE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8M2BN7HGMFRB6UCE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.39516 per hour of 64GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3951600000"
+       },
+       "rateCode": "8M2BN7HGMFRB6UCE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "8M2BN7HGMFRB6UCE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:GPU_4XL_64GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleStoppedUsage:GPU_4XL_64GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "94UAGGY35G2HTYQ5"
+  },
+  "terms": {
+   "OnDemand": {
+    "94UAGGY35G2HTYQ5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "94UAGGY35G2HTYQ5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped GPU 4XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "94UAGGY35G2HTYQ5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "94UAGGY35G2HTYQ5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:32GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:32GB_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "96FVW9QBUBQHVKX7"
+  },
+  "terms": {
+   "OnDemand": {
+    "96FVW9QBUBQHVKX7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "96FVW9QBUBQHVKX7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.44624 per Hr for ComputeOptimizedBundleUsage:32GB_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4462400000"
+       },
+       "rateCode": "96FVW9QBUBQHVKX7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "96FVW9QBUBQHVKX7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:0.5GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "20GB",
+    "usagetype": "EU-BundleUsage:0.5GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "9B7ZUZ96CXNFSUAR"
+  },
+  "terms": {
+   "OnDemand": {
+    "9B7ZUZ96CXNFSUAR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9B7ZUZ96CXNFSUAR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00470 / Hour of 0.5GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0047000000"
+       },
+       "rateCode": "9B7ZUZ96CXNFSUAR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9B7ZUZ96CXNFSUAR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:16GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:16GB_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "9PWHVB6R7ZCKU7GV"
+  },
+  "terms": {
+   "OnDemand": {
+    "9PWHVB6R7ZCKU7GV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9PWHVB6R7ZCKU7GV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22043 per Hr for ComputeOptimizedBundleUsage:16GB_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2204300000"
+       },
+       "rateCode": "9PWHVB6R7ZCKU7GV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9PWHVB6R7ZCKU7GV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:64GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:64GB_win_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "9UUT2AX9VU93CQAE"
+  },
+  "terms": {
+   "OnDemand": {
+    "9UUT2AX9VU93CQAE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9UUT2AX9VU93CQAE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.76612 / Hour of 64GB IPv6 bundle Instance  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7661200000"
+       },
+       "rateCode": "9UUT2AX9VU93CQAE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "9UUT2AX9VU93CQAE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:64GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:64GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "B55M4V8BVUXZ3SMU"
+  },
+  "terms": {
+   "OnDemand": {
+    "B55M4V8BVUXZ3SMU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B55M4V8BVUXZ3SMU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.51612 / Hour of 64GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5161200000"
+       },
+       "rateCode": "B55M4V8BVUXZ3SMU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "B55M4V8BVUXZ3SMU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:16GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:16GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CC738NTMZ4HZWAM3"
+  },
+  "terms": {
+   "OnDemand": {
+    "CC738NTMZ4HZWAM3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CC738NTMZ4HZWAM3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.17473 per hour of 16GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1747300000"
+       },
+       "rateCode": "CC738NTMZ4HZWAM3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CC738NTMZ4HZWAM3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:128GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:128GB_win_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CGWAFHXYRFZJ32XE"
+  },
+  "terms": {
+   "OnDemand": {
+    "CGWAFHXYRFZJ32XE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CGWAFHXYRFZJ32XE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.6801 per hour of 128GB IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6801000000"
+       },
+       "rateCode": "CGWAFHXYRFZJ32XE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CGWAFHXYRFZJ32XE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:96GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:96GB_win_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CPUUN4YQKQRPY5BC"
+  },
+  "terms": {
+   "OnDemand": {
+    "CPUUN4YQKQRPY5BC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CPUUN4YQKQRPY5BC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.37903 per Hr for ComputeOptimizedBundleUsage:96GB_win_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3790300000"
+       },
+       "rateCode": "CPUUN4YQKQRPY5BC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CPUUN4YQKQRPY5BC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:4GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:4GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CQQ6XV69ADQSAPNY"
+  },
+  "terms": {
+   "OnDemand": {
+    "CQQ6XV69ADQSAPNY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CQQ6XV69ADQSAPNY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05108 per Hr for ComputeOptimizedBundleUsage:4GB_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0510800000"
+       },
+       "rateCode": "CQQ6XV69ADQSAPNY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CQQ6XV69ADQSAPNY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:128GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:128GB_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "CXE4C4Z4JNRM3MCY"
+  },
+  "terms": {
+   "OnDemand": {
+    "CXE4C4Z4JNRM3MCY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CXE4C4Z4JNRM3MCY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.18279 per hour of 128GB IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1827900000"
+       },
+       "rateCode": "CXE4C4Z4JNRM3MCY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "CXE4C4Z4JNRM3MCY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:72GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:72GB_IPv6",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "DNMM9ERSJJ6JCJ2R"
+  },
+  "terms": {
+   "OnDemand": {
+    "DNMM9ERSJJ6JCJ2R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DNMM9ERSJJ6JCJ2R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.12903 per Hr for ComputeOptimizedBundleUsage:72GB_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1290300000"
+       },
+       "rateCode": "DNMM9ERSJJ6JCJ2R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "DNMM9ERSJJ6JCJ2R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:8GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-BundleUsage:8GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ECAN5R6HG9ZNRSW4"
+  },
+  "terms": {
+   "OnDemand": {
+    "ECAN5R6HG9ZNRSW4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ECAN5R6HG9ZNRSW4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09408 / Hour of 8GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0940800000"
+       },
+       "rateCode": "ECAN5R6HG9ZNRSW4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ECAN5R6HG9ZNRSW4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:4GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:4GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "EFX75X6MF73QTG4T"
+  },
+  "terms": {
+   "OnDemand": {
+    "EFX75X6MF73QTG4T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EFX75X6MF73QTG4T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05645 per Hr for ComputeOptimizedBundleUsage:4GB in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0564500000"
+       },
+       "rateCode": "EFX75X6MF73QTG4T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EFX75X6MF73QTG4T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:8GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-BundleUsage:8GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "EHKZYDTR4EY9AGQK"
+  },
+  "terms": {
+   "OnDemand": {
+    "EHKZYDTR4EY9AGQK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EHKZYDTR4EY9AGQK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09946 / Hour of 8GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0994600000"
+       },
+       "rateCode": "EHKZYDTR4EY9AGQK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EHKZYDTR4EY9AGQK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:256GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:256GB_win",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ENYXX2XTGY667AVP"
+  },
+  "terms": {
+   "OnDemand": {
+    "ENYXX2XTGY667AVP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ENYXX2XTGY667AVP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.82796 per hour of 256GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.8279600000"
+       },
+       "rateCode": "ENYXX2XTGY667AVP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ENYXX2XTGY667AVP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:2GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "EU-BundleUsage:2GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "EPDAP32VA224W7VW"
+  },
+  "terms": {
+   "OnDemand": {
+    "EPDAP32VA224W7VW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EPDAP32VA224W7VW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02688 / Hour of 2GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0268800000"
+       },
+       "rateCode": "EPDAP32VA224W7VW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EPDAP32VA224W7VW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:Std_4XL_32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleStoppedUsage:Std_4XL_32GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "EUEVQQUB3P98JDWN"
+  },
+  "terms": {
+   "OnDemand": {
+    "EUEVQQUB3P98JDWN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EUEVQQUB3P98JDWN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped Standard 4XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "EUEVQQUB3P98JDWN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EUEVQQUB3P98JDWN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:32GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "F5M4GBVUKSGRVUNF"
+  },
+  "terms": {
+   "OnDemand": {
+    "F5M4GBVUKSGRVUNF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "F5M4GBVUKSGRVUNF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.19355 per hour of 32GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1935500000"
+       },
+       "rateCode": "F5M4GBVUKSGRVUNF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "F5M4GBVUKSGRVUNF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:4GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "EU-BundleUsage:4GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "FHTQUV4ZPWUQ7KAM"
+  },
+  "terms": {
+   "OnDemand": {
+    "FHTQUV4ZPWUQ7KAM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FHTQUV4ZPWUQ7KAM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02688 / Hour of 4GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0268800000"
+       },
+       "rateCode": "FHTQUV4ZPWUQ7KAM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FHTQUV4ZPWUQ7KAM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:144GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:144GB_win",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "FP8G6HN5KCTBJEJE"
+  },
+  "terms": {
+   "OnDemand": {
+    "FP8G6HN5KCTBJEJE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FP8G6HN5KCTBJEJE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.07527 per Hr for ComputeOptimizedBundleUsage:144GB_win in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.0752700000"
+       },
+       "rateCode": "FP8G6HN5KCTBJEJE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "FP8G6HN5KCTBJEJE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:64GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:64GB_win",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "G7U9D2URG9C6Q6Q6"
+  },
+  "terms": {
+   "OnDemand": {
+    "G7U9D2URG9C6Q6Q6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G7U9D2URG9C6Q6Q6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.77150 / Hour of 64GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7715000000"
+       },
+       "rateCode": "G7U9D2URG9C6Q6Q6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "G7U9D2URG9C6Q6Q6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:72GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:72GB_win",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "GAAPK5X2Q3VZHXF3"
+  },
+  "terms": {
+   "OnDemand": {
+    "GAAPK5X2Q3VZHXF3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GAAPK5X2Q3VZHXF3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.53763 per Hr for ComputeOptimizedBundleUsage:72GB_win in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5376300000"
+       },
+       "rateCode": "GAAPK5X2Q3VZHXF3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GAAPK5X2Q3VZHXF3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:GPU_4XL_64GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleUsage:GPU_4XL_64GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "GTSECEUN8QNDJQ48"
+  },
+  "terms": {
+   "OnDemand": {
+    "GTSECEUN8QNDJQ48.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GTSECEUN8QNDJQ48.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.35 / hour of GPU 4XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3500000000"
+       },
+       "rateCode": "GTSECEUN8QNDJQ48.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "GTSECEUN8QNDJQ48",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:2GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "EU-BundleUsage:2GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "H349MAXZ4J6VD2QQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "H349MAXZ4J6VD2QQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H349MAXZ4J6VD2QQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01612 / Hour of 2GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0161200000"
+       },
+       "rateCode": "H349MAXZ4J6VD2QQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "H349MAXZ4J6VD2QQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:512GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:512GB_win",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "H9EWUKZ6ST8PWRD5"
+  },
+  "terms": {
+   "OnDemand": {
+    "H9EWUKZ6ST8PWRD5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "H9EWUKZ6ST8PWRD5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.65054 per hour of 512GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.6505400000"
+       },
+       "rateCode": "H9EWUKZ6ST8PWRD5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "H9EWUKZ6ST8PWRD5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:384GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:384GB_win",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "HNGSYARZ2CW42K7D"
+  },
+  "terms": {
+   "OnDemand": {
+    "HNGSYARZ2CW42K7D.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HNGSYARZ2CW42K7D.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$4.25269 per hour of 384GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "4.2526900000"
+       },
+       "rateCode": "HNGSYARZ2CW42K7D.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "HNGSYARZ2CW42K7D",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:256GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:256GB_win",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "J39TPG2V7VBD8MG2"
+  },
+  "terms": {
+   "OnDemand": {
+    "J39TPG2V7VBD8MG2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "J39TPG2V7VBD8MG2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.36559 per hour of 256GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3655900000"
+       },
+       "rateCode": "J39TPG2V7VBD8MG2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "J39TPG2V7VBD8MG2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:384GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:384GB_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JD5GMVKVUTVGREW7"
+  },
+  "terms": {
+   "OnDemand": {
+    "JD5GMVKVUTVGREW7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JD5GMVKVUTVGREW7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.36559 per hour of 384GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3655900000"
+       },
+       "rateCode": "JD5GMVKVUTVGREW7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JD5GMVKVUTVGREW7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:512GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:512GB",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JJNMVKMJM2VDYSDX"
+  },
+  "terms": {
+   "OnDemand": {
+    "JJNMVKMJM2VDYSDX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JJNMVKMJM2VDYSDX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.15054 per hour of 512GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.1505400000"
+       },
+       "rateCode": "JJNMVKMJM2VDYSDX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JJNMVKMJM2VDYSDX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:256GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:256GB_win_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JK9SPNR7A4APY3TU"
+  },
+  "terms": {
+   "OnDemand": {
+    "JK9SPNR7A4APY3TU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JK9SPNR7A4APY3TU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.82258 per hour of 256GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.8225800000"
+       },
+       "rateCode": "JK9SPNR7A4APY3TU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JK9SPNR7A4APY3TU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:32GB_win",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "JMT2FFV44VKNG53T"
+  },
+  "terms": {
+   "OnDemand": {
+    "JMT2FFV44VKNG53T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JMT2FFV44VKNG53T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.07527 per Hr for ComputeOptimizedBundleUsage:32GB_win in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0752700000"
+       },
+       "rateCode": "JMT2FFV44VKNG53T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "JMT2FFV44VKNG53T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "96GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:96GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:96GB_win",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "K32P4YX3JV2UD2RJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "K32P4YX3JV2UD2RJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K32P4YX3JV2UD2RJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.38441 per Hr for ComputeOptimizedBundleUsage:96GB_win in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3844100000"
+       },
+       "rateCode": "K32P4YX3JV2UD2RJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "K32P4YX3JV2UD2RJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:128GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:128GB_win",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "K7CA6WRVFY9TKG52"
+  },
+  "terms": {
+   "OnDemand": {
+    "K7CA6WRVFY9TKG52.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K7CA6WRVFY9TKG52.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.40323 per hour of 128GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.4032300000"
+       },
+       "rateCode": "K7CA6WRVFY9TKG52.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "K7CA6WRVFY9TKG52",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:64GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:64GB_win_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "KJFJSRPMXVZMFPZ3"
+  },
+  "terms": {
+   "OnDemand": {
+    "KJFJSRPMXVZMFPZ3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KJFJSRPMXVZMFPZ3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.69892 per hour of 64GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6989200000"
+       },
+       "rateCode": "KJFJSRPMXVZMFPZ3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KJFJSRPMXVZMFPZ3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:0.5GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "20GB",
+    "usagetype": "EU-BundleUsage:0.5GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "KWZH3NE8TT65TCQP"
+  },
+  "terms": {
+   "OnDemand": {
+    "KWZH3NE8TT65TCQP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KWZH3NE8TT65TCQP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00672 / Hour of 0.5GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0067200000"
+       },
+       "rateCode": "KWZH3NE8TT65TCQP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KWZH3NE8TT65TCQP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:512GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:512GB_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "MJYVW68V3TC8846W"
+  },
+  "terms": {
+   "OnDemand": {
+    "MJYVW68V3TC8846W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MJYVW68V3TC8846W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.14516 per hour of 512GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.1451600000"
+       },
+       "rateCode": "MJYVW68V3TC8846W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "MJYVW68V3TC8846W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:Std_XL_8GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleStoppedUsage:Std_XL_8GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "N9PNKRH5C9FEQRTR"
+  },
+  "terms": {
+   "OnDemand": {
+    "N9PNKRH5C9FEQRTR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "N9PNKRH5C9FEQRTR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped Standard XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "N9PNKRH5C9FEQRTR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "N9PNKRH5C9FEQRTR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:16GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-BundleUsage:16GB_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NG2UTAUMG2UXKHK5"
+  },
+  "terms": {
+   "OnDemand": {
+    "NG2UTAUMG2UXKHK5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NG2UTAUMG2UXKHK5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10752 / Hour of 16GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1075200000"
+       },
+       "rateCode": "NG2UTAUMG2UXKHK5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NG2UTAUMG2UXKHK5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:2GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "EU-BundleUsage:2GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NHQGRU9XWJYYDK67"
+  },
+  "terms": {
+   "OnDemand": {
+    "NHQGRU9XWJYYDK67.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NHQGRU9XWJYYDK67.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.02956 / Hour of 2GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0295600000"
+       },
+       "rateCode": "NHQGRU9XWJYYDK67.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NHQGRU9XWJYYDK67",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "0.5GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:0.5GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "30GB",
+    "usagetype": "EU-BundleUsage:0.5GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NREGWX3VY2ABR5KH"
+  },
+  "terms": {
+   "OnDemand": {
+    "NREGWX3VY2ABR5KH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NREGWX3VY2ABR5KH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01276 / Hour of 0.5GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0127600000"
+       },
+       "rateCode": "NREGWX3VY2ABR5KH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NREGWX3VY2ABR5KH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:32GB_win",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NSCHG295ZAJZFFBX"
+  },
+  "terms": {
+   "OnDemand": {
+    "NSCHG295ZAJZFFBX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NSCHG295ZAJZFFBX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.35484 per hour of 32GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3548400000"
+       },
+       "rateCode": "NSCHG295ZAJZFFBX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NSCHG295ZAJZFFBX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-BundleUsage:32GB_win",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NSJGKDS3EC53VZWK"
+  },
+  "terms": {
+   "OnDemand": {
+    "NSJGKDS3EC53VZWK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NSJGKDS3EC53VZWK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.32795 / Hour of 32GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3279500000"
+       },
+       "rateCode": "NSJGKDS3EC53VZWK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NSJGKDS3EC53VZWK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:64GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:64GB_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NTMFQA4Y2WR8A9NR"
+  },
+  "terms": {
+   "OnDemand": {
+    "NTMFQA4Y2WR8A9NR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NTMFQA4Y2WR8A9NR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.51075 / Hour of 64GB IPv6 bundle Instance",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5107500000"
+       },
+       "rateCode": "NTMFQA4Y2WR8A9NR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NTMFQA4Y2WR8A9NR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:64GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:64GB_win",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NX7DBZARHRRZYG2T"
+  },
+  "terms": {
+   "OnDemand": {
+    "NX7DBZARHRRZYG2T.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NX7DBZARHRRZYG2T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.7043 per hour of 64GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7043000000"
+       },
+       "rateCode": "NX7DBZARHRRZYG2T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NX7DBZARHRRZYG2T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:256GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:256GB",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "NYBEFZNXY6WCQWAH"
+  },
+  "terms": {
+   "OnDemand": {
+    "NYBEFZNXY6WCQWAH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NYBEFZNXY6WCQWAH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.57796 per hour of 256GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5779600000"
+       },
+       "rateCode": "NYBEFZNXY6WCQWAH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "NYBEFZNXY6WCQWAH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-BundleUsage:32GB",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "P5XC97EYNX3HJYNE"
+  },
+  "terms": {
+   "OnDemand": {
+    "P5XC97EYNX3HJYNE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P5XC97EYNX3HJYNE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.22043 / Hour of 32GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2204300000"
+       },
+       "rateCode": "P5XC97EYNX3HJYNE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "P5XC97EYNX3HJYNE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "0.5TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleUsage:Std_4XL_32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleUsage:Std_4XL_32GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "P9EACMTERMY8A8CW"
+  },
+  "terms": {
+   "OnDemand": {
+    "P9EACMTERMY8A8CW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "P9EACMTERMY8A8CW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.64 / hour of Standard 4XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6400000000"
+       },
+       "rateCode": "P9EACMTERMY8A8CW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "P9EACMTERMY8A8CW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:256GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:256GB_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "PXD8RNXTVKN3ZRPA"
+  },
+  "terms": {
+   "OnDemand": {
+    "PXD8RNXTVKN3ZRPA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PXD8RNXTVKN3ZRPA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.36559 per hour of 256GB IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3655900000"
+       },
+       "rateCode": "PXD8RNXTVKN3ZRPA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PXD8RNXTVKN3ZRPA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "512GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:512GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:512GB_win_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "PYMNFBZ8DH524KUF"
+  },
+  "terms": {
+   "OnDemand": {
+    "PYMNFBZ8DH524KUF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PYMNFBZ8DH524KUF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.64516 per hour of 512GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.6451600000"
+       },
+       "rateCode": "PYMNFBZ8DH524KUF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "PYMNFBZ8DH524KUF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:8GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-BundleUsage:8GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "QBMWN9AJYXFDS9RA"
+  },
+  "terms": {
+   "OnDemand": {
+    "QBMWN9AJYXFDS9RA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QBMWN9AJYXFDS9RA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05913 / Hour of 8GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0591300000"
+       },
+       "rateCode": "QBMWN9AJYXFDS9RA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QBMWN9AJYXFDS9RA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:4GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:4GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "QX8WXBSQ4TZ7DCM5"
+  },
+  "terms": {
+   "OnDemand": {
+    "QX8WXBSQ4TZ7DCM5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QX8WXBSQ4TZ7DCM5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.12903 per Hr for ComputeOptimizedBundleUsage:4GB_win_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1290300000"
+       },
+       "rateCode": "QX8WXBSQ4TZ7DCM5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "QX8WXBSQ4TZ7DCM5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:128GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:128GB_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "R3MPK2NMFMBSEN46"
+  },
+  "terms": {
+   "OnDemand": {
+    "R3MPK2NMFMBSEN46.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R3MPK2NMFMBSEN46.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.77957 per hour of 128GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7795700000"
+       },
+       "rateCode": "R3MPK2NMFMBSEN46.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "R3MPK2NMFMBSEN46",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:8GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:8GB_win_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "RF3CEC2VJZGA8UMD"
+  },
+  "terms": {
+   "OnDemand": {
+    "RF3CEC2VJZGA8UMD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RF3CEC2VJZGA8UMD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.26344 per Hr for ComputeOptimizedBundleUsage:8GB_win_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2634400000"
+       },
+       "rateCode": "RF3CEC2VJZGA8UMD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RF3CEC2VJZGA8UMD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:32GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:32GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "RSRKTBTDPR9QCGBP"
+  },
+  "terms": {
+   "OnDemand": {
+    "RSRKTBTDPR9QCGBP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RSRKTBTDPR9QCGBP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.45161 per Hr for ComputeOptimizedBundleUsage:32GB in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4516100000"
+       },
+       "rateCode": "RSRKTBTDPR9QCGBP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "RSRKTBTDPR9QCGBP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:192GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:192GB_win",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "SQTBJ4C7ZATKGJP9"
+  },
+  "terms": {
+   "OnDemand": {
+    "SQTBJ4C7ZATKGJP9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SQTBJ4C7ZATKGJP9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.53225 per hour of 192GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5322500000"
+       },
+       "rateCode": "SQTBJ4C7ZATKGJP9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SQTBJ4C7ZATKGJP9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:144GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:144GB",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "SRQQUPMR46BB9BD7"
+  },
+  "terms": {
+   "OnDemand": {
+    "SRQQUPMR46BB9BD7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SRQQUPMR46BB9BD7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.26882 per Hr for ComputeOptimizedBundleUsage:144GB in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.2688200000"
+       },
+       "rateCode": "SRQQUPMR46BB9BD7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "SRQQUPMR46BB9BD7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:8GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:8GB_win",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "TG5J8MGJXJHMKZFG"
+  },
+  "terms": {
+   "OnDemand": {
+    "TG5J8MGJXJHMKZFG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TG5J8MGJXJHMKZFG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.26882 per Hr for ComputeOptimizedBundleUsage:8GB_win in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2688200000"
+       },
+       "rateCode": "TG5J8MGJXJHMKZFG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TG5J8MGJXJHMKZFG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:32GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:32GB_win_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "TM7XNJKT4BTY2WGX"
+  },
+  "terms": {
+   "OnDemand": {
+    "TM7XNJKT4BTY2WGX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TM7XNJKT4BTY2WGX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.06989 per Hr for ComputeOptimizedBundleUsage:32GB_win_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0698900000"
+       },
+       "rateCode": "TM7XNJKT4BTY2WGX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "TM7XNJKT4BTY2WGX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:256GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:256GB_win_IPv6",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UGAZDMXPX7BT7WDN"
+  },
+  "terms": {
+   "OnDemand": {
+    "UGAZDMXPX7BT7WDN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UGAZDMXPX7BT7WDN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$3.36021 per hour of 256GB IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "3.3602100000"
+       },
+       "rateCode": "UGAZDMXPX7BT7WDN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UGAZDMXPX7BT7WDN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:4GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "EU-BundleUsage:4GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UQ2EQV2GZ8BFGGM9"
+  },
+  "terms": {
+   "OnDemand": {
+    "UQ2EQV2GZ8BFGGM9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UQ2EQV2GZ8BFGGM9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05913 / Hour of 4GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0591300000"
+       },
+       "rateCode": "UQ2EQV2GZ8BFGGM9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UQ2EQV2GZ8BFGGM9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "144GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:144GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:144GB_win_IPv6",
+    "vcpu": "72"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UUU9DXBEQ86MYKWM"
+  },
+  "terms": {
+   "OnDemand": {
+    "UUU9DXBEQ86MYKWM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UUU9DXBEQ86MYKWM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$5.06989 per Hr for ComputeOptimizedBundleUsage:144GB_win_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "5.0698900000"
+       },
+       "rateCode": "UUU9DXBEQ86MYKWM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UUU9DXBEQ86MYKWM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:8GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:8GB_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "UY92YT6UHN2WYNYM"
+  },
+  "terms": {
+   "OnDemand": {
+    "UY92YT6UHN2WYNYM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UY92YT6UHN2WYNYM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10753 per Hr for ComputeOptimizedBundleUsage:8GB_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1075300000"
+       },
+       "rateCode": "UY92YT6UHN2WYNYM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UY92YT6UHN2WYNYM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:256GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:256GB_IPv6",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "V69VVNPW32JVPH3H"
+  },
+  "terms": {
+   "OnDemand": {
+    "V69VVNPW32JVPH3H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V69VVNPW32JVPH3H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.57258 per hour of 256GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5725800000"
+       },
+       "rateCode": "V69VVNPW32JVPH3H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "V69VVNPW32JVPH3H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:32GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:32GB_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "VC4FAPQPX7ZDSVV5"
+  },
+  "terms": {
+   "OnDemand": {
+    "VC4FAPQPX7ZDSVV5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VC4FAPQPX7ZDSVV5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.18817 per hour of 32GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1881700000"
+       },
+       "rateCode": "VC4FAPQPX7ZDSVV5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VC4FAPQPX7ZDSVV5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:8GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-BundleUsage:8GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "VENA7RDX6HT856AH"
+  },
+  "terms": {
+   "OnDemand": {
+    "VENA7RDX6HT856AH.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VENA7RDX6HT856AH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05376 / Hour of 8GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0537600000"
+       },
+       "rateCode": "VENA7RDX6HT856AH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VENA7RDX6HT856AH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:16GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "VHAUY7YKJ26P8CEY"
+  },
+  "terms": {
+   "OnDemand": {
+    "VHAUY7YKJ26P8CEY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VHAUY7YKJ26P8CEY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.18011 per hour of 16GB Memory optimized bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1801100000"
+       },
+       "rateCode": "VHAUY7YKJ26P8CEY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VHAUY7YKJ26P8CEY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:128GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:128GB_win",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "VP79699MUG4VS8BX"
+  },
+  "terms": {
+   "OnDemand": {
+    "VP79699MUG4VS8BX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VP79699MUG4VS8BX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.68548 per hour of 128GB bundle Instance including public IPv4 address (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6854800000"
+       },
+       "rateCode": "VP79699MUG4VS8BX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VP79699MUG4VS8BX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-BundleUsage:16GB_win",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "VW5VSK8FXXRRGUAC"
+  },
+  "terms": {
+   "OnDemand": {
+    "VW5VSK8FXXRRGUAC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VW5VSK8FXXRRGUAC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.16666 / Hour of 16GB bundle Instance including public IPv4 address  (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1666600000"
+       },
+       "rateCode": "VW5VSK8FXXRRGUAC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VW5VSK8FXXRRGUAC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "64GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:64GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:64GB_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "W4DQU22TRS42T3GE"
+  },
+  "terms": {
+   "OnDemand": {
+    "W4DQU22TRS42T3GE.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W4DQU22TRS42T3GE.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.38978 per hour of 64GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3897800000"
+       },
+       "rateCode": "W4DQU22TRS42T3GE.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "W4DQU22TRS42T3GE",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:4GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "EU-BundleUsage:4GB",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "W78N2NNXNMTU4KEQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "W78N2NNXNMTU4KEQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W78N2NNXNMTU4KEQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03225 / Hour of 4GB bundle Instance including public IPv4 address",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0322500000"
+       },
+       "rateCode": "W78N2NNXNMTU4KEQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "W78N2NNXNMTU4KEQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:72GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:72GB_win_IPv6",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "W7VUEPNC4E45BCFN"
+  },
+  "terms": {
+   "OnDemand": {
+    "W7VUEPNC4E45BCFN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W7VUEPNC4E45BCFN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.53226 per Hr for ComputeOptimizedBundleUsage:72GB_win_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5322600000"
+       },
+       "rateCode": "W7VUEPNC4E45BCFN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "W7VUEPNC4E45BCFN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "4TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:4GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "80GB",
+    "usagetype": "EU-BundleUsage:4GB_win_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "WP2A2W68FP42867B"
+  },
+  "terms": {
+   "OnDemand": {
+    "WP2A2W68FP42867B.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WP2A2W68FP42867B.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05376 / Hour of 4GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0537600000"
+       },
+       "rateCode": "WP2A2W68FP42867B.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WP2A2W68FP42867B",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:128GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:128GB",
+    "vcpu": "32"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "WZRBYHWJ86UN8MD9"
+  },
+  "terms": {
+   "OnDemand": {
+    "WZRBYHWJ86UN8MD9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WZRBYHWJ86UN8MD9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.18817 per hour of 128GB bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1881700000"
+       },
+       "rateCode": "WZRBYHWJ86UN8MD9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "WZRBYHWJ86UN8MD9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:16GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-BundleUsage:16GB_win_IPv6",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XAY2DQ736QFU4FXG"
+  },
+  "terms": {
+   "OnDemand": {
+    "XAY2DQ736QFU4FXG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XAY2DQ736QFU4FXG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.16129 / Hour of 16GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1612900000"
+       },
+       "rateCode": "XAY2DQ736QFU4FXG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XAY2DQ736QFU4FXG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:16GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:16GB_win_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XSAPX84KWPGYK3W7"
+  },
+  "terms": {
+   "OnDemand": {
+    "XSAPX84KWPGYK3W7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XSAPX84KWPGYK3W7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.53226 per Hr for ComputeOptimizedBundleUsage:16GB_win_IPv6 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5322600000"
+       },
+       "rateCode": "XSAPX84KWPGYK3W7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XSAPX84KWPGYK3W7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:384GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:384GB_win_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XTUERY4BXR8NZH9N"
+  },
+  "terms": {
+   "OnDemand": {
+    "XTUERY4BXR8NZH9N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XTUERY4BXR8NZH9N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$4.24731 per hour of 384GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "4.2473100000"
+       },
+       "rateCode": "XTUERY4BXR8NZH9N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XTUERY4BXR8NZH9N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:16GB_win",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XW868FTUYAQS8NWV"
+  },
+  "terms": {
+   "OnDemand": {
+    "XW868FTUYAQS8NWV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XW868FTUYAQS8NWV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.53763 per Hr for ComputeOptimizedBundleUsage:16GB_win in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5376300000"
+       },
+       "rateCode": "XW868FTUYAQS8NWV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XW868FTUYAQS8NWV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:128GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:128GB",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XYY2ZZF4TYZHWCEA"
+  },
+  "terms": {
+   "OnDemand": {
+    "XYY2ZZF4TYZHWCEA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XYY2ZZF4TYZHWCEA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.78495 per hour of 128GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7849500000"
+       },
+       "rateCode": "XYY2ZZF4TYZHWCEA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XYY2ZZF4TYZHWCEA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "6TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "8GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:8GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "320GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:8GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "XZ3EJ7UZ9XTEHH9W"
+  },
+  "terms": {
+   "OnDemand": {
+    "XZ3EJ7UZ9XTEHH9W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XZ3EJ7UZ9XTEHH9W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1129 per Hr for ComputeOptimizedBundleUsage:8GB in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1129000000"
+       },
+       "rateCode": "XZ3EJ7UZ9XTEHH9W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "XZ3EJ7UZ9XTEHH9W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "9TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "72GB",
+    "operatingSystem": "Linux",
+    "operation": "ComputeOptBundle:72GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:72GB",
+    "vcpu": "36"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "Y2C26SXW88W59PAV"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y2C26SXW88W59PAV.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y2C26SXW88W59PAV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.13441 per Hr for ComputeOptimizedBundleUsage:72GB in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.1344100000"
+       },
+       "rateCode": "Y2C26SXW88W59PAV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Y2C26SXW88W59PAV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:16GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:16GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "Y9W66793D9QYZT2S"
+  },
+  "terms": {
+   "OnDemand": {
+    "Y9W66793D9QYZT2S.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Y9W66793D9QYZT2S.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09409 per hour of 16GB Memory optimized IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0940900000"
+       },
+       "rateCode": "Y9W66793D9QYZT2S.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Y9W66793D9QYZT2S",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:192GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:192GB",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "YJJFZH9KDJAWWNU4"
+  },
+  "terms": {
+   "OnDemand": {
+    "YJJFZH9KDJAWWNU4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YJJFZH9KDJAWWNU4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.77956 per hour of 192GB bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.7795600000"
+       },
+       "rateCode": "YJJFZH9KDJAWWNU4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YJJFZH9KDJAWWNU4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Windows",
+    "operation": "Bundle:32GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-BundleUsage:32GB_win_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "YX4QRB45YA9HJY5F"
+  },
+  "terms": {
+   "OnDemand": {
+    "YX4QRB45YA9HJY5F.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YX4QRB45YA9HJY5F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.32258 / Hour of 32GB IPv6 bundle Instance  (Windows) ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3225800000"
+       },
+       "rateCode": "YX4QRB45YA9HJY5F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YX4QRB45YA9HJY5F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "7TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "32GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:32GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "640GB",
+    "usagetype": "EU-BundleUsage:32GB_IPv6",
+    "vcpu": "8"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "YYTHFJDSY527Z9BF"
+  },
+  "terms": {
+   "OnDemand": {
+    "YYTHFJDSY527Z9BF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "YYTHFJDSY527Z9BF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.21505 / Hour of 32GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2150500000"
+       },
+       "rateCode": "YYTHFJDSY527Z9BF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "YYTHFJDSY527Z9BF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "256GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:256GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:256GB",
+    "vcpu": "64"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "Z2P2EXPUY4GBRS6G"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z2P2EXPUY4GBRS6G.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z2P2EXPUY4GBRS6G.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.37096 per hour of 256GB bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3709600000"
+       },
+       "rateCode": "Z2P2EXPUY4GBRS6G.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Z2P2EXPUY4GBRS6G",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "192GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:192GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-BundleUsage:192GB_IPv6",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "Z85WQWBXUH8YAZ5H"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z85WQWBXUH8YAZ5H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z85WQWBXUH8YAZ5H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.77419 per hour of 192GB IPv6 bundle Instance (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.7741900000"
+       },
+       "rateCode": "Z85WQWBXUH8YAZ5H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "Z85WQWBXUH8YAZ5H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "3TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "2GB",
+    "operatingSystem": "Linux",
+    "operation": "Bundle:2GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "60GB",
+    "usagetype": "EU-BundleUsage:2GB_IPv6",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ZAA7H2DT7SEDUWKQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZAA7H2DT7SEDUWKQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZAA7H2DT7SEDUWKQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01344 / Hour of 2GB IPv6 bundle Instance ",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0134400000"
+       },
+       "rateCode": "ZAA7H2DT7SEDUWKQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZAA7H2DT7SEDUWKQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "1TB",
+    "group": "Lightsail for Research Instance",
+    "groupDescription": "Number of Lightsail for Research Stopped Instance Hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "16GB",
+    "operatingSystem": "Linux",
+    "operation": "LfRBundleStop:GPU_XL_16GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "50GB",
+    "usagetype": "EU-LfRBundleStoppedUsage:GPU_XL_16GB",
+    "vcpu": "4"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ZG2YAJF4WHTCA5EZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZG2YAJF4WHTCA5EZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZG2YAJF4WHTCA5EZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00685 / hour of Stopped GPU XL Research Bundle - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0068500000"
+       },
+       "rateCode": "ZG2YAJF4WHTCA5EZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZG2YAJF4WHTCA5EZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "8TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of IPv6-only Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "128GB",
+    "operatingSystem": "Windows",
+    "operation": "MemoryOptimizedBundle:128GB_IPv6",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:128GB_win_IPv6",
+    "vcpu": "16"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ZPAWVXYZJJXEAYZW"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZPAWVXYZJJXEAYZW.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZPAWVXYZJJXEAYZW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.39785 per hour of 128GB Memory optimized IPv6 bundle Instance (Windows)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.3978500000"
+       },
+       "rateCode": "ZPAWVXYZJJXEAYZW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZPAWVXYZJJXEAYZW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "5TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "4GB",
+    "operatingSystem": "Windows",
+    "operation": "ComputeOptBundle:4GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "160GB",
+    "usagetype": "EU-ComputeOptimizedBundleUsage:4GB_win",
+    "vcpu": "2"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ZT5JZMW5KQG2PAJ3"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZT5JZMW5KQG2PAJ3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZT5JZMW5KQG2PAJ3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.13441 per Hr for ComputeOptimizedBundleUsage:4GB_win in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1344100000"
+       },
+       "rateCode": "ZT5JZMW5KQG2PAJ3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZT5JZMW5KQG2PAJ3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "dataTransferQuota": "10TB",
+    "group": "Lightsail Instance",
+    "groupDescription": "Number of Lightsail Instance hours",
+    "instancefamily": "MemoryOptimized",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "memory": "384GB",
+    "operatingSystem": "Linux",
+    "operation": "MemoryOptimizedBundle:384GB",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonLightsail",
+    "servicename": "Amazon Lightsail",
+    "storage": "1280GB",
+    "usagetype": "EU-MemoryOptimizedBundleUsage:384GB",
+    "vcpu": "48"
+   },
+   "productFamily": "Lightsail Instance",
+   "sku": "ZV2H8ERM22Y8CGNU"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZV2H8ERM22Y8CGNU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZV2H8ERM22Y8CGNU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.37097 per hour of 384GB Memory optimized bundle Instance including public IPv4 address (Linux)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.3709700000"
+       },
+       "rateCode": "ZV2H8ERM22Y8CGNU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "ZV2H8ERM22Y8CGNU",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

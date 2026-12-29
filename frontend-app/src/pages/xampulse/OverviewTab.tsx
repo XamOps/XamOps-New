@@ -1,17 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, ArrowUpRight, Bell, Cpu, Database, FileWarning, OctagonAlert, Power, Rocket, Server, Settings2, type LucideIcon } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowUpRight, Bell, Cpu, Database, FileWarning, Flag, KeyRound, Layers, Network, OctagonAlert, Package, Play, Power, RefreshCw, Rocket, RotateCcw, RotateCw, Scaling, Server, Settings2, Square, WifiOff, type LucideIcon } from 'lucide-react';
 import { useViewContext } from '../../hooks/xampulse/useViewContext';
-import { useEvents, useOverview, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
+import { useChangeFeed, useOverview, useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { QueryBoundary } from '../../components/XamPulse/ui/QueryBoundary';
 import { Card, Drawer, EmptyState, KpiTile, LoadingGrid, PageHead, SkeletonBlock, StatusPill, TonePill } from '../../components/XamPulse/ui/ui';
 import { formatAgo, formatBytes, formatCount, formatDateTime, formatPct } from '../../utils/xampulse/format';
 import { XP_ACCOUNT_PARAM, xamPulseHostPath, xamPulsePath } from '../../constants/xampulseTabs';
-import type { XpAttentionItem, XpEvent, XpHealth, XpOverview } from '../../types/xampulse';
+import type { XpAttentionItem, XpChangeFeedItem, XpHealth, XpOverview } from '../../types/xampulse';
 import { isAzureHost } from '../../utils/xampulse/hostIds';
 
 const SEV_TONE: Record<XpAttentionItem['severity'], 'crit' | 'warn' | 'info'> = { CRITICAL: 'crit', HIGH: 'crit', MEDIUM: 'warn', LOW: 'info' };
-const KIND_ICON: Record<XpEvent['kind'], LucideIcon> = { DEPLOY: Rocket, EC2_STATE: Power, ALERT: Bell, ANOMALY: Activity, AGENT: Cpu, CONFIG: Settings2 };
 const HEALTH_ORDER: XpHealth[] = ['CRIT', 'WARN', 'NO_DATA', 'OK'];
 function scopedEvidencePath(path: string, accountId: number): string {
   const url = new URL(path, 'https://xampulse.local');
@@ -160,57 +159,75 @@ export const AttentionFeed: React.FC<{ items: XpAttentionItem[]; accountName: (i
 };
 
 /** Overview shows the latest few changes; Previous / Next pages through the rest of the range. */
-const CHANGES_PER_PAGE = 5;
-
-const Changed: React.FC<{ accountName: (id: number) => string }> = ({ accountName }) => {
+export const CHANGES_PER_PAGE = 5;
+const CHANGE_ICON: Record<string, LucideIcon> = {
+  DEPLOY: Rocket, CONFIG: Settings2, NETWORK: Network, IAM: KeyRound, DATABASE: Database, SCALING: Scaling, INFRA: Layers, FEATURE_FLAG: Flag,
+  RECREATE: RefreshCw, RESTART: RotateCcw, REBOOT: RotateCw, CONTAINER_START: Play, CONTAINER_STOP: Square, DATA_GAP: WifiOff, PACKAGE: Package,
+  EC2_STATE: Power, AGENT: Cpu,
+};
+const isHostId = (id?: string): id is string => !!id && (id.startsWith('i-') || isAzureHost(id));
+const isHttpsUrl = (url?: string): url is string => { try { return !!url && new URL(url).protocol === 'https:'; } catch { return false; } };
+/** The "What changed" rows: deploys, configuration changes and host changes, newest first, five per page. */
+export const ChangedList: React.FC<{ items: XpChangeFeedItem[]; accountName: (id: number) => string }> = ({ items, accountName }) => {
   const ctx = useViewContext();
-  const events = useEvents(ctx.effectiveAccountIds, ctx.from, ctx.to);
   const [page, setPage] = useState(0);
-  const scopeKey = `${ctx.effectiveAccountIds.join(',')}|${ctx.from}|${ctx.to}`;
-  useEffect(() => { setPage(0); }, [scopeKey]);
+  if (!items.length) return <EmptyState title="No recorded changes" body="No deploys, configuration changes or host changes were recorded in this range. Send deploy events from CI in Setup > Sources, or widen the time range." />;
+  const sorted = items.slice().sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+  const pages = Math.ceil(sorted.length / CHANGES_PER_PAGE);
+  const current = Math.min(page, pages - 1);
+  const start = current * CHANGES_PER_PAGE;
+  const shown = sorted.slice(start, start + CHANGES_PER_PAGE);
   return (
-    <Card title="What changed" id="xp-changed" actions={<span className="xp-eyebrow">Selected range</span>}>
-      <QueryBoundary query={events} skeleton={<SkeletonBlock height={180} label="Loading recent changes" />}>
-        {(list) => {
-          if (!list.length) return <EmptyState title="No recorded changes" body="No deploy, state, agent, alert, anomaly or configuration events were returned in this range. Widen the time range in the top bar to look further back." />;
-          const sorted = list.slice().sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
-          const pages = Math.ceil(sorted.length / CHANGES_PER_PAGE);
-          const current = Math.min(page, pages - 1);
-          const start = current * CHANGES_PER_PAGE;
-          const shown = sorted.slice(start, start + CHANGES_PER_PAGE);
-          return (
+    <>
+      <ul className="xp-timeline">
+        {shown.map((change, index) => {
+          const Icon = CHANGE_ICON[change.kind] ?? Activity;
+          // The title usually names the instance already; repeat the id below only when it does not.
+          const showInstance = isHostId(change.instanceId) && !change.title.includes(change.instanceId);
+          const serviceVersion = [change.service, change.version].filter(Boolean).join(' ');
+          const meta = [serviceVersion, change.actor, formatAgo(change.ts)].filter(Boolean).join(' · ');
+          const content = (
             <>
-              <ul className="xp-timeline">
-                {shown.map((event) => {
-                  const Icon = KIND_ICON[event.kind] ?? Activity;
-                  // The title usually names the instance already; repeat the id below only when it does not.
-                  const showResource = !!event.resource && !event.title.includes(event.resource);
-                  const content = (
-                    <>
-                      <span className="xp-timeline__title">{event.title}</span>
-                      <span className="xp-timeline__meta">
-                        {accountName(event.accountId)}{showResource && <> · <span className="xp-mono">{event.resource}</span></>} · {formatAgo(event.ts)}{event.detail ? ` · ${event.detail}` : ''}
-                      </span>
-                    </>
-                  );
-                  return <li key={`${event.ts}-${event.title}`}><span className="xp-timeline__ic" aria-hidden="true"><Icon size={12} /></span>{event.resource.startsWith('i-') || isAzureHost(event.resource) ? <Link to={ctx.link(xamPulseHostPath(event.resource, event.accountId))}>{content}</Link> : <span>{content}</span>}</li>;
-                })}
-              </ul>
-              {pages > 1 && (
-                <nav className="xp-pagination" aria-label="Change pages">
-                  <button type="button" className="xp-btn" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</button>
-                  <span>{start + 1}–{start + shown.length} of {sorted.length}</span>
-                  <button type="button" className="xp-btn" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Next</button>
-                </nav>
-              )}
+              <span className="xp-timeline__title">{change.title}</span>
+              <span className="xp-timeline__meta">
+                {accountName(change.accountId)}{showInstance && <> · <span className="xp-mono">{change.instanceId}</span></>} · {meta}
+              </span>
             </>
           );
-        }}
+          return (
+            <li key={change.changeId ?? `${change.ts}-${change.title}-${start + index}`}>
+              <span className="xp-timeline__ic" aria-hidden="true"><Icon size={12} /></span>
+              {isHostId(change.instanceId) ? <Link to={ctx.link(xamPulseHostPath(change.instanceId, change.accountId))}>{content}</Link> : <span>{content}</span>}
+              {change.origin === 'EXTERNAL' && isHttpsUrl(change.url) && (
+                <a className="xp-btn xp-btn--ghost xp-btn--sm" href={change.url} target="_blank" rel="noopener noreferrer">View run <ArrowUpRight size={12} aria-hidden="true" /></a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {pages > 1 && (
+        <nav className="xp-pagination" aria-label="Change pages">
+          <button type="button" className="xp-btn" disabled={current === 0} onClick={() => setPage(current - 1)}>Previous</button>
+          <span>{start + 1}–{start + shown.length} of {sorted.length}</span>
+          <button type="button" className="xp-btn" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Next</button>
+        </nav>
+      )}
+    </>
+  );
+};
+const Changed: React.FC<{ accountName: (id: number) => string }> = ({ accountName }) => {
+  const ctx = useViewContext();
+  const feed = useChangeFeed(ctx.effectiveAccountIds, ctx.from, ctx.to);
+  // A new scope starts again at the first page.
+  const scopeKey = `${ctx.effectiveAccountIds.join(',')}|${ctx.from}|${ctx.to}`;
+  return (
+    <Card title="What changed" id="xp-changed" actions={<span className="xp-eyebrow">Selected range</span>}>
+      <QueryBoundary query={feed} skeleton={<SkeletonBlock height={180} label="Loading recent changes" />}>
+        {(list) => <ChangedList key={scopeKey} items={list} accountName={accountName} />}
       </QueryBoundary>
     </Card>
   );
 };
-
 const FleetWhere: React.FC<{ overview: XpOverview; accountName: (id: number) => string }> = ({ overview, accountName }) => {
   const ctx = useViewContext();
   const counts = Object.fromEntries(HEALTH_ORDER.map((health) => [health, overview.tiles.filter((tile) => tile.health === health).length])) as Record<XpHealth, number>;

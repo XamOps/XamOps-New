@@ -1,0 +1,242 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VPN-concentrator-site-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Concentrator Sites"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "29ERMFXH9HUDMJCY"
+  },
+  "terms": {
+   "OnDemand": {
+    "29ERMFXH9HUDMJCY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "29ERMFXH9HUDMJCY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.01 per hour for CreateVpnConnection in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0100000000"
+       },
+       "rateCode": "29ERMFXH9HUDMJCY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "29ERMFXH9HUDMJCY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VPN-large-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Large (5 Gbps)"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "G54WT2TCCVZ59UHN"
+  },
+  "terms": {
+   "OnDemand": {
+    "G54WT2TCCVZ59UHN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G54WT2TCCVZ59UHN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.60 per hour for CreateVpnConnection in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6000000000"
+       },
+       "rateCode": "G54WT2TCCVZ59UHN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "G54WT2TCCVZ59UHN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConnection",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VPN-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Standard (1.25 Gbps)"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "KKZNBC3BG6BSDFHF"
+  },
+  "terms": {
+   "OnDemand": {
+    "KKZNBC3BG6BSDFHF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KKZNBC3BG6BSDFHF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per VPN Connection-Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "KKZNBC3BG6BSDFHF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KKZNBC3BG6BSDFHF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN Endpoints",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNEndpoints",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-ClientVPN-EndpointHours"
+   },
+   "productFamily": null,
+   "sku": "TH2KVCQSUXEMZ3DJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "TH2KVCQSUXEMZ3DJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TH2KVCQSUXEMZ3DJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1 per Client VPN Endpoint Association Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "TH2KVCQSUXEMZ3DJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "TH2KVCQSUXEMZ3DJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "endpointType": "IPsec",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "CreateVpnConcentrator",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-VPN-concentrator-Usage-Hours:ipsec.1",
+    "vpnType": "VPN Concentrator"
+   },
+   "productFamily": "Cloud Connectivity",
+   "sku": "UWNCP3ADHRECJEZ4"
+  },
+  "terms": {
+   "OnDemand": {
+    "UWNCP3ADHRECJEZ4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UWNCP3ADHRECJEZ4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.95 per hour for CreateVpnConcentrator in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.9500000000"
+       },
+       "rateCode": "UWNCP3ADHRECJEZ4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "UWNCP3ADHRECJEZ4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "AWSClientVPN",
+    "groupDescription": "Hourly charge for Client VPN connections",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "ClientVPNConnections",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonVPC",
+    "servicename": "Amazon Virtual Private Cloud",
+    "usagetype": "EU-ClientVPN-ConnectionHours"
+   },
+   "productFamily": null,
+   "sku": "XZTJ36BW7E8AD3AA"
+  },
+  "terms": {
+   "OnDemand": {
+    "XZTJ36BW7E8AD3AA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XZTJ36BW7E8AD3AA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per Client VPN Connection Hour",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "XZTJ36BW7E8AD3AA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hourly"
+      }
+     },
+     "sku": "XZTJ36BW7E8AD3AA",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,3173 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.MAZ2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "28KE59DADVR9JBUB"
+  },
+  "terms": {
+   "OnDemand": {
+    "28KE59DADVR9JBUB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "28KE59DADVR9JBUB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0374 per IOPS-Month of provisioned ONTAP Multi-AZ-2 SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0374000000"
+       },
+       "rateCode": "28KE59DADVR9JBUB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "28KE59DADVR9JBUB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.MAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "2V932JZNCH74XTWC"
+  },
+  "terms": {
+   "OnDemand": {
+    "2V932JZNCH74XTWC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "2V932JZNCH74XTWC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0264 per IOPS-Month of OpenZFS Multi-AZ Provisioned SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0264000000"
+       },
+       "rateCode": "2V932JZNCH74XTWC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "2V932JZNCH74XTWC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-MetadataIOPS"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "3H6QU2Z8URNHRTDM"
+  },
+  "terms": {
+   "OnDemand": {
+    "3H6QU2Z8URNHRTDM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3H6QU2Z8URNHRTDM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.056 per IOPS-Month of provisioned Lustre Metadata IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0560000000"
+       },
+       "rateCode": "3H6QU2Z8URNHRTDM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "3H6QU2Z8URNHRTDM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MultiAZ:HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "3K5XUXCREPEUTUNN"
+  },
+  "terms": {
+   "OnDemand": {
+    "3K5XUXCREPEUTUNN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3K5XUXCREPEUTUNN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.027 per GB-Month of provisioned Windows File Server Multi-AZ HDD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0270000000"
+       },
+       "rateCode": "3K5XUXCREPEUTUNN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "3K5XUXCREPEUTUNN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-Requests.MAZ:CPoolStdWr"
+   },
+   "productFamily": "Request",
+   "sku": "42E8TFN9Z473QQST"
+  },
+  "terms": {
+   "OnDemand": {
+    "42E8TFN9Z473QQST.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "42E8TFN9Z473QQST.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to ONTAP standard capacity pool storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "42E8TFN9Z473QQST.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "42E8TFN9Z473QQST",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.SAZ_HA2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "4M9RTH2TAXRN8EHK"
+  },
+  "terms": {
+   "OnDemand": {
+    "4M9RTH2TAXRN8EHK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4M9RTH2TAXRN8EHK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ (HA) SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "4M9RTH2TAXRN8EHK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4M9RTH2TAXRN8EHK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "40",
+    "usagetype": "APS5-Storage.HDD.40"
+   },
+   "productFamily": "Storage",
+   "sku": "4R5KEN6KKC6N4MV2"
+  },
+  "terms": {
+   "OnDemand": {
+    "4R5KEN6KKC6N4MV2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "4R5KEN6KKC6N4MV2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month of persistent HDD Lustre storage with 40 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "4R5KEN6KKC6N4MV2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "4R5KEN6KKC6N4MV2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "65Z2VWZSEY8JGGF7"
+  },
+  "terms": {
+   "OnDemand": {
+    "65Z2VWZSEY8JGGF7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "65Z2VWZSEY8JGGF7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month of Windows File Server Single-AZ provisioned SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "65Z2VWZSEY8JGGF7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "65Z2VWZSEY8JGGF7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "6H9TEH4UWRT3S2DP"
+  },
+  "terms": {
+   "OnDemand": {
+    "6H9TEH4UWRT3S2DP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6H9TEH4UWRT3S2DP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of FSx for Lustre backup storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "6H9TEH4UWRT3S2DP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6H9TEH4UWRT3S2DP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Archive Instant Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:INT_AIA"
+   },
+   "productFamily": "Storage",
+   "sku": "6NSDVNKMDSDZEF52"
+  },
+  "terms": {
+   "OnDemand": {
+    "6NSDVNKMDSDZEF52.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6NSDVNKMDSDZEF52.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per GB-Month of OpenZFS Intelligent-Tiering storage in the Archive Instant Access tier - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "6NSDVNKMDSDZEF52.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "6NSDVNKMDSDZEF52",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.MultiAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "6XQ7KN9A37T5EWBK"
+  },
+  "terms": {
+   "OnDemand": {
+    "6XQ7KN9A37T5EWBK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "6XQ7KN9A37T5EWBK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$4.500 per MB-per-second-Month provisioned Multi-AZ Windows File Server throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "4.5000000000"
+       },
+       "rateCode": "6XQ7KN9A37T5EWBK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "6XQ7KN9A37T5EWBK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.SAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "7S7SKEMQ6MEHMDKB"
+  },
+  "terms": {
+   "OnDemand": {
+    "7S7SKEMQ6MEHMDKB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7S7SKEMQ6MEHMDKB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month of OpenZFS Single-AZ Provisioned SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "7S7SKEMQ6MEHMDKB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "7S7SKEMQ6MEHMDKB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "RC20",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "40",
+    "usagetype": "APS5-Storage.HDD.40.RC20"
+   },
+   "productFamily": "Storage",
+   "sku": "8MVQT93GTUVBQ68A"
+  },
+  "terms": {
+   "OnDemand": {
+    "8MVQT93GTUVBQ68A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8MVQT93GTUVBQ68A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.104 per GB-Month of persistent HDD Lustre storage with 40 MB/s per TiB with SSD cache - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1040000000"
+       },
+       "rateCode": "8MVQT93GTUVBQ68A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "8MVQT93GTUVBQ68A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.MAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "8NMHSC9EYPCHB5TX"
+  },
+  "terms": {
+   "OnDemand": {
+    "8NMHSC9EYPCHB5TX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8NMHSC9EYPCHB5TX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.564 per MBps-Month of OpenZFS Multi-AZ Provisioned throughput - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.5640000000"
+       },
+       "rateCode": "8NMHSC9EYPCHB5TX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "8NMHSC9EYPCHB5TX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "1000",
+    "usagetype": "APS5-Storage.SSD.1000"
+   },
+   "productFamily": "Storage",
+   "sku": "8PN9VDK3WNUSSZGF"
+  },
+  "terms": {
+   "OnDemand": {
+    "8PN9VDK3WNUSSZGF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8PN9VDK3WNUSSZGF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.728 per GB-Month of persistent SSD Lustre storage with 1000 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7280000000"
+       },
+       "rateCode": "8PN9VDK3WNUSSZGF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "8PN9VDK3WNUSSZGF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Frequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.P2:INT_FA"
+   },
+   "productFamily": "Storage",
+   "sku": "8VFWEF8ETKA2XEFC"
+  },
+  "terms": {
+   "OnDemand": {
+    "8VFWEF8ETKA2XEFC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "8VFWEF8ETKA2XEFC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0250 per GB-Month of Lustre Intelligent-Tiering storage in the Frequent Access tier - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "8VFWEF8ETKA2XEFC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "8VFWEF8ETKA2XEFC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.SAZ2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "99UH6YF9Q7X9GNRN"
+  },
+  "terms": {
+   "OnDemand": {
+    "99UH6YF9Q7X9GNRN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "99UH6YF9Q7X9GNRN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month of OpenZFS Single-AZ Provisioned SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "99UH6YF9Q7X9GNRN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "99UH6YF9Q7X9GNRN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "9CU2J46T8329GBP3"
+  },
+  "terms": {
+   "OnDemand": {
+    "9CU2J46T8329GBP3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9CU2J46T8329GBP3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of Windows File Server backup storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "9CU2J46T8329GBP3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "9CU2J46T8329GBP3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "SSD",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "SSD cache",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.P2:INT_SSDCache"
+   },
+   "productFamily": "Storage",
+   "sku": "9E883XSGBXEG8FA4"
+  },
+  "terms": {
+   "OnDemand": {
+    "9E883XSGBXEG8FA4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "9E883XSGBXEG8FA4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.090 per GB-Month of Lustre Intelligent-Tiering provisioned SSD read cache - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "9E883XSGBXEG8FA4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "9E883XSGBXEG8FA4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Monitoring",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:INT_Monitoring"
+   },
+   "productFamily": "Storage",
+   "sku": "A2TTA52ZGKQT45RU"
+  },
+  "terms": {
+   "OnDemand": {
+    "A2TTA52ZGKQT45RU.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A2TTA52ZGKQT45RU.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0006 per GB-Month of OpenZFS Intelligent-Tiering storage for monitoring and automation - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0006000000"
+       },
+       "rateCode": "A2TTA52ZGKQT45RU.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "A2TTA52ZGKQT45RU",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.SAZ_2N"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "B52XB5WCEP224QDP"
+  },
+  "terms": {
+   "OnDemand": {
+    "B52XB5WCEP224QDP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B52XB5WCEP224QDP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.720 per MBps-Month of provisioned ONTAP Single-AZ throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.7200000000"
+       },
+       "rateCode": "B52XB5WCEP224QDP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "B52XB5WCEP224QDP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.SAZ_HA:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "B5TBZ52KZQV7AWCY"
+  },
+  "terms": {
+   "OnDemand": {
+    "B5TBZ52KZQV7AWCY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "B5TBZ52KZQV7AWCY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ (HA) SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "B5TBZ52KZQV7AWCY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "B5TBZ52KZQV7AWCY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.SAZ_HA"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "BCDW6YS8M9GUZUQT"
+  },
+  "terms": {
+   "OnDemand": {
+    "BCDW6YS8M9GUZUQT.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BCDW6YS8M9GUZUQT.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.214 per MBps-Month for provisioned Single-AZ (HA) OpenZFS throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2140000000"
+       },
+       "rateCode": "BCDW6YS8M9GUZUQT.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "BCDW6YS8M9GUZUQT",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "125",
+    "usagetype": "APS5-Storage.SSD.125"
+   },
+   "productFamily": "Storage",
+   "sku": "C7A4Z3H2UMBZSZHN"
+  },
+  "terms": {
+   "OnDemand": {
+    "C7A4Z3H2UMBZSZHN.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "C7A4Z3H2UMBZSZHN.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.159 per GB-Month of persistent SSD Lustre storage with 125 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1590000000"
+       },
+       "rateCode": "C7A4Z3H2UMBZSZHN.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "C7A4Z3H2UMBZSZHN",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.P2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "CKWUWAMVPNDZ9Z24"
+  },
+  "terms": {
+   "OnDemand": {
+    "CKWUWAMVPNDZ9Z24.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CKWUWAMVPNDZ9Z24.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.520 per MBps-Month of persistent Intelligent-Tiering Lustre provisioned throughput - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5200000000"
+       },
+       "rateCode": "CKWUWAMVPNDZ9Z24.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "CKWUWAMVPNDZ9Z24",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage"
+   },
+   "productFamily": "Storage",
+   "sku": "DDVFD97B84KXQ8YP"
+  },
+  "terms": {
+   "OnDemand": {
+    "DDVFD97B84KXQ8YP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DDVFD97B84KXQ8YP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.140 per GB-Month of provisioned Lustre storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "DDVFD97B84KXQ8YP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DDVFD97B84KXQ8YP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "DH93T6Z9CJFDSYU3"
+  },
+  "terms": {
+   "OnDemand": {
+    "DH93T6Z9CJFDSYU3.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DH93T6Z9CJFDSYU3.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.18 per GB-Month of provisioned OpenZFS Multi-AZ SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1800000000"
+       },
+       "rateCode": "DH93T6Z9CJFDSYU3.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DH93T6Z9CJFDSYU3",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "500",
+    "usagetype": "APS5-Storage.SSD.500"
+   },
+   "productFamily": "Storage",
+   "sku": "DHVR47RVFYPZ62VX"
+  },
+  "terms": {
+   "OnDemand": {
+    "DHVR47RVFYPZ62VX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DHVR47RVFYPZ62VX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.403 per GB-Month of persistent SSD Lustre storage with 500 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.4030000000"
+       },
+       "rateCode": "DHVR47RVFYPZ62VX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DHVR47RVFYPZ62VX",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "12",
+    "usagetype": "APS5-Storage.HDD.12"
+   },
+   "productFamily": "Storage",
+   "sku": "DW58HR5DGEXZKXSR"
+  },
+  "terms": {
+   "OnDemand": {
+    "DW58HR5DGEXZKXSR.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "DW58HR5DGEXZKXSR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.027 per GB-Month of persistent HDD Lustre storage with 12 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0270000000"
+       },
+       "rateCode": "DW58HR5DGEXZKXSR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "DW58HR5DGEXZKXSR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "RC20",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "12",
+    "usagetype": "APS5-Storage.HDD.12.RC20"
+   },
+   "productFamily": "Storage",
+   "sku": "E8TNUW98SQQQMRVB"
+  },
+  "terms": {
+   "OnDemand": {
+    "E8TNUW98SQQQMRVB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "E8TNUW98SQQQMRVB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.042 per GB-Month of persistent HDD Lustre storage with 12 MB/s per TiB with SSD cache - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0420000000"
+       },
+       "rateCode": "E8TNUW98SQQQMRVB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "E8TNUW98SQQQMRVB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "Capacity pool - Standard",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:CPoolStd"
+   },
+   "productFamily": "Storage",
+   "sku": "EG9NQMPDPXJEJBNB"
+  },
+  "terms": {
+   "OnDemand": {
+    "EG9NQMPDPXJEJBNB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EG9NQMPDPXJEJBNB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0476 per GB-Month of ONTAP standard capacity pool storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0476000000"
+       },
+       "rateCode": "EG9NQMPDPXJEJBNB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "EG9NQMPDPXJEJBNB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.SAZ_2N:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "EZVSUFFJU8CRPFSK"
+  },
+  "terms": {
+   "OnDemand": {
+    "EZVSUFFJU8CRPFSK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EZVSUFFJU8CRPFSK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per GB-Month of provisioned ONTAP Single-AZ SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "EZVSUFFJU8CRPFSK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "EZVSUFFJU8CRPFSK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-BackupUsage.MultiAZ"
+   },
+   "productFamily": "Storage",
+   "sku": "FH3SS8G3TSHE3M6E"
+  },
+  "terms": {
+   "OnDemand": {
+    "FH3SS8G3TSHE3M6E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FH3SS8G3TSHE3M6E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of Multi-AZ Windows File Server backup storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "FH3SS8G3TSHE3M6E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "FH3SS8G3TSHE3M6E",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-Requests.P2:INT_Write"
+   },
+   "productFamily": "Storage",
+   "sku": "FJPTWSDNFQZFMTBJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "FJPTWSDNFQZFMTBJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FJPTWSDNFQZFMTBJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00500 per 1,000 write requests to Lustre Intelligent-Tiering storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "FJPTWSDNFQZFMTBJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "FJPTWSDNFQZFMTBJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "N/A",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "G74H47FJKHGUF4NB"
+  },
+  "terms": {
+   "OnDemand": {
+    "G74H47FJKHGUF4NB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "G74H47FJKHGUF4NB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.050 per GB-Month of ONTAP backup storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "G74H47FJKHGUF4NB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "G74H47FJKHGUF4NB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "GS5PX4PV3S46S3K4"
+  },
+  "terms": {
+   "OnDemand": {
+    "GS5PX4PV3S46S3K4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GS5PX4PV3S46S3K4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.20 per MB-per-second-Month of provisioned Windows File Server throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.2000000000"
+       },
+       "rateCode": "GS5PX4PV3S46S3K4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "GS5PX4PV3S46S3K4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-Requests.SAZ_2N:CPoolStdRd"
+   },
+   "productFamily": "Request",
+   "sku": "GU2K8GTMRJBAWWJK"
+  },
+  "terms": {
+   "OnDemand": {
+    "GU2K8GTMRJBAWWJK.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GU2K8GTMRJBAWWJK.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to ONTAP standard capacity pool storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "GU2K8GTMRJBAWWJK.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "GU2K8GTMRJBAWWJK",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.MAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "GX5SVEQ6RU88BH9M"
+  },
+  "terms": {
+   "OnDemand": {
+    "GX5SVEQ6RU88BH9M.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GX5SVEQ6RU88BH9M.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.200 per MBps-Month of provisioned ONTAP Multi-AZ throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2000000000"
+       },
+       "rateCode": "GX5SVEQ6RU88BH9M.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "GX5SVEQ6RU88BH9M",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "200",
+    "usagetype": "APS5-Storage.SSD.200"
+   },
+   "productFamily": "Storage",
+   "sku": "HGNCCGGSKA497FAG"
+  },
+  "terms": {
+   "OnDemand": {
+    "HGNCCGGSKA497FAG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HGNCCGGSKA497FAG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.290 per GB-Month of provisioned persistent Lustre storage with 200 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2900000000"
+       },
+       "rateCode": "HGNCCGGSKA497FAG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "HGNCCGGSKA497FAG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "Capacity pool - Standard",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.SAZ_2N:CPoolStd"
+   },
+   "productFamily": "Storage",
+   "sku": "J3793GBGVDQ97YGJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "J3793GBGVDQ97YGJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "J3793GBGVDQ97YGJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0238 per GB-Month of ONTAP standard capacity pool storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0238000000"
+       },
+       "rateCode": "J3793GBGVDQ97YGJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "J3793GBGVDQ97YGJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.MAZ2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "JCTNZKS3B92URDYM"
+  },
+  "terms": {
+   "OnDemand": {
+    "JCTNZKS3B92URDYM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JCTNZKS3B92URDYM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$2.500 per MBps-Month of provisioned ONTAP Multi-AZ-2 throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "2.5000000000"
+       },
+       "rateCode": "JCTNZKS3B92URDYM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "JCTNZKS3B92URDYM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Infrequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.P2:INT_IA"
+   },
+   "productFamily": "Storage",
+   "sku": "JN4C6UAMQTD9C97W"
+  },
+  "terms": {
+   "OnDemand": {
+    "JN4C6UAMQTD9C97W.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "JN4C6UAMQTD9C97W.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0138 per GB-Month of Lustre Intelligent-Tiering storage in the Infrequent Access tier - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0138000000"
+       },
+       "rateCode": "JN4C6UAMQTD9C97W.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "JN4C6UAMQTD9C97W",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.SAZ_2N2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "K2DV92F2GRRYBBM4"
+  },
+  "terms": {
+   "OnDemand": {
+    "K2DV92F2GRRYBBM4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K2DV92F2GRRYBBM4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.125 per GB-Month of provisioned ONTAP Single-AZ-2 SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1250000000"
+       },
+       "rateCode": "K2DV92F2GRRYBBM4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "K2DV92F2GRRYBBM4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "K5SRMA79JUWCZMUP"
+  },
+  "terms": {
+   "OnDemand": {
+    "K5SRMA79JUWCZMUP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K5SRMA79JUWCZMUP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.250 per GB-Month of provisioned ONTAP Multi-AZ SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2500000000"
+       },
+       "rateCode": "K5SRMA79JUWCZMUP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "K5SRMA79JUWCZMUP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-Requests.P2:INT_Read"
+   },
+   "productFamily": "Storage",
+   "sku": "K8SPKBDPPXQSG8A9"
+  },
+  "terms": {
+   "OnDemand": {
+    "K8SPKBDPPXQSG8A9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K8SPKBDPPXQSG8A9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to Lustre Intelligent-Tiering storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "K8SPKBDPPXQSG8A9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "K8SPKBDPPXQSG8A9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "HDD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage:HDD"
+   },
+   "productFamily": "Storage",
+   "sku": "KM36TR8BFW3J7X5Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "KM36TR8BFW3J7X5Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KM36TR8BFW3J7X5Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.014 per GB-Month of provisioned Windows File Server Single-AZ HDD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0140000000"
+       },
+       "rateCode": "KM36TR8BFW3J7X5Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "KM36TR8BFW3J7X5Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.SAZ2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "M2S8YQJQ3ZBFT4RF"
+  },
+  "terms": {
+   "OnDemand": {
+    "M2S8YQJQ3ZBFT4RF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "M2S8YQJQ3ZBFT4RF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.607 per MBps-Month for provisioned Single-AZ OpenZFS throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6070000000"
+       },
+       "rateCode": "M2S8YQJQ3ZBFT4RF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "M2S8YQJQ3ZBFT4RF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "250",
+    "usagetype": "APS5-Storage.SSD.250"
+   },
+   "productFamily": "Storage",
+   "sku": "MPKMYQWNJVDY27KZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "MPKMYQWNJVDY27KZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MPKMYQWNJVDY27KZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.240 per GB-Month of persistent SSD Lustre storage with 250 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2400000000"
+       },
+       "rateCode": "MPKMYQWNJVDY27KZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "MPKMYQWNJVDY27KZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-Requests.SAZ_2N:CPoolStdWr"
+   },
+   "productFamily": "Request",
+   "sku": "MQHMZW2ACT5FVT9N"
+  },
+  "terms": {
+   "OnDemand": {
+    "MQHMZW2ACT5FVT9N.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MQHMZW2ACT5FVT9N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to ONTAP standard capacity pool storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "MQHMZW2ACT5FVT9N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "MQHMZW2ACT5FVT9N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.SAZ_2N2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "MRWDRRHCVJPG8CTD"
+  },
+  "terms": {
+   "OnDemand": {
+    "MRWDRRHCVJPG8CTD.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MRWDRRHCVJPG8CTD.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0187 per IOPS-Month of provisioned ONTAP Single-AZ-2 SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0187000000"
+       },
+       "rateCode": "MRWDRRHCVJPG8CTD.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "MRWDRRHCVJPG8CTD",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.SAZ_HA"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "MV2TN76M996P54A2"
+  },
+  "terms": {
+   "OnDemand": {
+    "MV2TN76M996P54A2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MV2TN76M996P54A2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month of OpenZFS Single-AZ (HA) Provisioned SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "MV2TN76M996P54A2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "MV2TN76M996P54A2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Infrequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:INT_IA"
+   },
+   "productFamily": "Storage",
+   "sku": "NBSZTCATCTRX6XZY"
+  },
+  "terms": {
+   "OnDemand": {
+    "NBSZTCATCTRX6XZY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NBSZTCATCTRX6XZY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0138 per GB-Month of OpenZFS Intelligent-Tiering storage in the Infrequent Access tier - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0138000000"
+       },
+       "rateCode": "NBSZTCATCTRX6XZY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "NBSZTCATCTRX6XZY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "N/A",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-BackupUsage"
+   },
+   "productFamily": "Storage",
+   "sku": "PMKG92Y2UZ9SQD3Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "PMKG92Y2UZ9SQD3Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PMKG92Y2UZ9SQD3Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month for OpenZFS backup storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "PMKG92Y2UZ9SQD3Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PMKG92Y2UZ9SQD3Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Frequent Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:INT_FA"
+   },
+   "productFamily": "Storage",
+   "sku": "PRKG4VDM9TAGHUU5"
+  },
+  "terms": {
+   "OnDemand": {
+    "PRKG4VDM9TAGHUU5.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PRKG4VDM9TAGHUU5.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0250 per GB-Month of OpenZFS Intelligent-Tiering storage in the Frequent Access tier - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0250000000"
+       },
+       "rateCode": "PRKG4VDM9TAGHUU5.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "PRKG4VDM9TAGHUU5",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N-2",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.SAZ_2N2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "QD32BE2V5KK8ZC97"
+  },
+  "terms": {
+   "OnDemand": {
+    "QD32BE2V5KK8ZC97.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "QD32BE2V5KK8ZC97.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.600 per MBps-Month of provisioned ONTAP Single-AZ-2 throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.6000000000"
+       },
+       "rateCode": "QD32BE2V5KK8ZC97.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "QD32BE2V5KK8ZC97",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MultiAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "R5C7V5B82ZBTT2XP"
+  },
+  "terms": {
+   "OnDemand": {
+    "R5C7V5B82ZBTT2XP.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "R5C7V5B82ZBTT2XP.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.230 per GB-Month of provisioned Windows File Server Multi-AZ SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2300000000"
+       },
+       "rateCode": "R5C7V5B82ZBTT2XP.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "R5C7V5B82ZBTT2XP",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_2N",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.SAZ_2N"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "RVGJDWHQQH885S8Y"
+  },
+  "terms": {
+   "OnDemand": {
+    "RVGJDWHQQH885S8Y.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RVGJDWHQQH885S8Y.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0187 per IOPS-Month of provisioned ONTAP Single-AZ SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0187000000"
+       },
+       "rateCode": "RVGJDWHQQH885S8Y.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "RVGJDWHQQH885S8Y",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Monitoring",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.P2:INT_Monitoring"
+   },
+   "productFamily": "Storage",
+   "sku": "RX2MS6N4P696R3NA"
+  },
+  "terms": {
+   "OnDemand": {
+    "RX2MS6N4P696R3NA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RX2MS6N4P696R3NA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0006 per GB-Month of Lustre Intelligent-Tiering storage for monitoring and automation - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0006000000"
+       },
+       "rateCode": "RX2MS6N4P696R3NA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "RX2MS6N4P696R3NA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.MAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "SXH49WESRYVERS5H"
+  },
+  "terms": {
+   "OnDemand": {
+    "SXH49WESRYVERS5H.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SXH49WESRYVERS5H.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0374 per IOPS-Month of provisioned ONTAP Multi-AZ SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0374000000"
+       },
+       "rateCode": "SXH49WESRYVERS5H.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "SXH49WESRYVERS5H",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.SAZ_HA2"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "TBVQKKGSRZKZW2J6"
+  },
+  "terms": {
+   "OnDemand": {
+    "TBVQKKGSRZKZW2J6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "TBVQKKGSRZKZW2J6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1.214 per MBps-Month for provisioned Single-AZ (HA) OpenZFS throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.2140000000"
+       },
+       "rateCode": "TBVQKKGSRZKZW2J6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "TBVQKKGSRZKZW2J6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.SAZ:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "U4FSUMDWX3MFSNQ7"
+  },
+  "terms": {
+   "OnDemand": {
+    "U4FSUMDWX3MFSNQ7.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "U4FSUMDWX3MFSNQ7.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "U4FSUMDWX3MFSNQ7.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "U4FSUMDWX3MFSNQ7",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ_2",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.SAZ2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "V5658WDVEWDY5X3A"
+  },
+  "terms": {
+   "OnDemand": {
+    "V5658WDVEWDY5X3A.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "V5658WDVEWDY5X3A.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.09 per GB-Month for provisioned OpenZFS Single-AZ SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0900000000"
+       },
+       "rateCode": "V5658WDVEWDY5X3A.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "V5658WDVEWDY5X3A",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.MultiAZ"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "VDK37HAMMABNHAXC"
+  },
+  "terms": {
+   "OnDemand": {
+    "VDK37HAMMABNHAXC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VDK37HAMMABNHAXC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0288 per IOPS-Month of Windows File Server Multi-AZ provisioned SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0288000000"
+       },
+       "rateCode": "VDK37HAMMABNHAXC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "VDK37HAMMABNHAXC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ_HA_2",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ProvisionedSSDIOPS.SAZ_HA2"
+   },
+   "productFamily": "Provisioned IOPS",
+   "sku": "VJ5PSS3XXHYRWCD4"
+  },
+  "terms": {
+   "OnDemand": {
+    "VJ5PSS3XXHYRWCD4.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VJ5PSS3XXHYRWCD4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0132 per IOPS-Month of OpenZFS Single-AZ (HA) Provisioned SSD IOPS - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0132000000"
+       },
+       "rateCode": "VJ5PSS3XXHYRWCD4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "IOPS-Mo"
+      }
+     },
+     "sku": "VJ5PSS3XXHYRWCD4",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-Requests.MAZ:CPoolStdRd"
+   },
+   "productFamily": "Request",
+   "sku": "W99RZ66WMASZVJJA"
+  },
+  "terms": {
+   "OnDemand": {
+    "W99RZ66WMASZVJJA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "W99RZ66WMASZVJJA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.00040 per 1,000 read requests to ONTAP standard capacity pool storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "W99RZ66WMASZVJJA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "W99RZ66WMASZVJJA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "Windows",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Windows",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage"
+   },
+   "productFamily": "Storage",
+   "sku": "WFR5E6Q9F3J3AXC9"
+  },
+  "terms": {
+   "OnDemand": {
+    "WFR5E6Q9F3J3AXC9.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WFR5E6Q9F3J3AXC9.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.130 per GB-Month of provisioned Windows File Server storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1300000000"
+       },
+       "rateCode": "WFR5E6Q9F3J3AXC9.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "WFR5E6Q9F3J3AXC9",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "Archive Instant Access",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.P2:INT_AIA"
+   },
+   "productFamily": "Storage",
+   "sku": "WWWR7UXVV2F6FSXA"
+  },
+  "terms": {
+   "OnDemand": {
+    "WWWR7UXVV2F6FSXA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WWWR7UXVV2F6FSXA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per GB-Month of Lustre Intelligent-Tiering storage in the Archive Instant Access tier - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0050000000"
+       },
+       "rateCode": "WWWR7UXVV2F6FSXA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "WWWR7UXVV2F6FSXA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "requestType": "Read",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Requests.MAZ:INT_Read"
+   },
+   "productFamily": "Storage",
+   "sku": "XADAAJAFKV2UJZJG"
+  },
+  "terms": {
+   "OnDemand": {
+    "XADAAJAFKV2UJZJG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XADAAJAFKV2UJZJG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0004 per 1,000 read requests to OpenZFS Intelligent-Tiering storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000004000"
+       },
+       "rateCode": "XADAAJAFKV2UJZJG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "XADAAJAFKV2UJZJG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "requestType": "Write",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Requests.MAZ:INT_Write"
+   },
+   "productFamily": "Storage",
+   "sku": "XN3GDHKJEVMHQN5Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "XN3GDHKJEVMHQN5Z.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "XN3GDHKJEVMHQN5Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.0050 per 1,000 write requests to OpenZFS Intelligent-Tiering storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000050000"
+       },
+       "rateCode": "XN3GDHKJEVMHQN5Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Operations"
+      }
+     },
+     "sku": "XN3GDHKJEVMHQN5Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "SSD",
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "SSD cache",
+    "storageType": "INT",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ:INT_SSDCache"
+   },
+   "productFamily": "Storage",
+   "sku": "Z2TGT3TYSTGSK2FZ"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z2TGT3TYSTGSK2FZ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z2TGT3TYSTGSK2FZ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1800 per GB-Month of OpenZFS Intelligent-Tiering Multi-AZ provisioned SSD read cache - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1800000000"
+       },
+       "rateCode": "Z2TGT3TYSTGSK2FZ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "Z2TGT3TYSTGSK2FZ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Single-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-ThroughputCapacity.SAZ"
+   },
+   "productFamily": "Provisioned Throughput",
+   "sku": "Z3DWZ7CU88YMUS3R"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z3DWZ7CU88YMUS3R.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z3DWZ7CU88YMUS3R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.607 per MBps-Month for provisioned Single-AZ OpenZFS throughput capacity - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.6070000000"
+       },
+       "rateCode": "Z3DWZ7CU88YMUS3R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "MiBps-Mo"
+      }
+     },
+     "sku": "Z3DWZ7CU88YMUS3R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "50",
+    "usagetype": "APS5-Storage.SSD.50"
+   },
+   "productFamily": "Storage",
+   "sku": "Z9239SRKWCBEJ385"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z9239SRKWCBEJ385.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z9239SRKWCBEJ385.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.140 per GB-Month of provisioned persistent Lustre storage with 50 MB/s per TB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1400000000"
+       },
+       "rateCode": "Z9239SRKWCBEJ385.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "Z9239SRKWCBEJ385",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "deploymentOption": "Multi-AZ-2",
+    "fileSystemType": "ONTAP",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:ONTAP",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "N/A",
+    "usagetype": "APS5-Storage.MAZ2:SSD"
+   },
+   "productFamily": "Storage",
+   "sku": "Z95T22SM4TUGVWCG"
+  },
+  "terms": {
+   "OnDemand": {
+    "Z95T22SM4TUGVWCG.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "Z95T22SM4TUGVWCG.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.250 per GB-Month of provisioned ONTAP Multi-AZ-2 SSD storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.2500000000"
+       },
+       "rateCode": "Z95T22SM4TUGVWCG.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "Z95T22SM4TUGVWCG",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "deploymentOption": "Multi-AZ",
+    "fileSystemType": "OpenZFS",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:OpenZFS",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "usagetype": "APS5-BackupUsage.MAZ"
+   },
+   "productFamily": "Storage",
+   "sku": "ZG9J8678EPV96FX6"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZG9J8678EPV96FX6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZG9J8678EPV96FX6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05 per GB-Month of OpenZFS Multi-AZ Backup storage - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0500000000"
+       },
+       "rateCode": "ZG9J8678EPV96FX6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ZG9J8678EPV96FX6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "cacheType": "N/A",
+    "currentGeneration": "Yes",
+    "deploymentOption": "Persistent",
+    "fileSystemType": "Lustre",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "CreateFileSystem:Lustre",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonFSx",
+    "servicename": "Amazon FSx",
+    "storageTier": "N/A",
+    "storageType": "SSD",
+    "throughputCapacity": "100",
+    "usagetype": "APS5-Storage.SSD.100"
+   },
+   "productFamily": "Storage",
+   "sku": "ZVK9U8GY7EAV8QSC"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZVK9U8GY7EAV8QSC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZVK9U8GY7EAV8QSC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.190 per GB-Month of provisioned persistent Lustre storage with 100 MB/s per TiB - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1900000000"
+       },
+       "rateCode": "ZVK9U8GY7EAV8QSC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "GB-Mo"
+      }
+     },
+     "sku": "ZVK9U8GY7EAV8QSC",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

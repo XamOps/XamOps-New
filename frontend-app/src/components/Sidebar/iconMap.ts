@@ -69,6 +69,12 @@ export const FA_TO_LUCIDE: Record<string, string> = {
   'fa-user': 'lucide:user',
   'fa-layer-group': 'lucide:layers',
   'fa-sign-out-alt': 'lucide:log-out',
+
+  // AIOps > Agent Observability pages, as Kytte's console draws them
+  'fa-home': 'lucide:house',
+  'fa-play-circle': 'lucide:circle-play',
+  'fa-exclamation-triangle': 'lucide:triangle-alert',
+  'fa-balance-scale': 'lucide:scale',
 };
 
 /**

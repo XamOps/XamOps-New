@@ -1,0 +1,167 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Cluster",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "0",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Cluster",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Cluster",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS5-Cluster:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "EZZWF3DHWMGE4DB8"
+  },
+  "terms": {
+   "OnDemand": {
+    "EZZWF3DHWMGE4DB8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EZZWF3DHWMGE4DB8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.054 per hour for Cluster ml.t3.medium in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "EZZWF3DHWMGE4DB8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "EZZWF3DHWMGE4DB8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Processing",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Processing",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Processing",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS5-Processing:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "KKYJKDAQHAR7T383"
+  },
+  "terms": {
+   "OnDemand": {
+    "KKYJKDAQHAR7T383.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "KKYJKDAQHAR7T383.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "0.0540 per Hrs for Processing:ml.t3.medium:RunInstance in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0540000000"
+       },
+       "rateCode": "KKYJKDAQHAR7T383.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "KKYJKDAQHAR7T383",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "clockSpeed": "2.5 GHz",
+    "component": "Notebook",
+    "computeType": "Standard Instances",
+    "currentGeneration": "Yes",
+    "gpu": "N/A",
+    "gpuMemory": "NA",
+    "instanceName": "ml.t3.medium",
+    "instanceType": "ml.t3.medium-Notebook",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "memory": "4 GiB",
+    "networkPerformance": "Up to 5 Gigabit",
+    "operation": "RunInstance",
+    "physicalCpu": "Intel Skylake E5 2686 v5",
+    "physicalGpu": "N/A",
+    "platoinstancename": "t3",
+    "platoinstancetype": "Notebook",
+    "processorArchitecture": "64-bit",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonSageMaker",
+    "servicename": "Amazon SageMaker",
+    "storage": "EBS only",
+    "usagetype": "APS5-Notebk:ml.t3.medium",
+    "vCpu": "2"
+   },
+   "productFamily": "ML Instance",
+   "sku": "VFA2E6QTK57WDJZX"
+  },
+  "terms": {
+   "OnDemand": {
+    "VFA2E6QTK57WDJZX.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "VFA2E6QTK57WDJZX.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.05376 per hour for Notebook ml.t3.medium in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0537600000"
+       },
+       "rateCode": "VFA2E6QTK57WDJZX.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Hrs"
+      }
+     },
+     "sku": "VFA2E6QTK57WDJZX",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]
