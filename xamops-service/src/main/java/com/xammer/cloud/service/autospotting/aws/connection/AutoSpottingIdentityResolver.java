@@ -11,7 +11,9 @@ import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity
 import com.xammer.cloud.service.autospotting.aws.connection.AutoSpottingIdentity.StackRef;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -27,6 +29,7 @@ public class AutoSpottingIdentityResolver {
             .expireAfterWrite(Duration.ofSeconds(30)).maximumSize(1_000).build();
 
     private AsConnectionProperties properties;
+    private Clock clock = Clock.systemUTC();
 
     public AutoSpottingIdentityResolver(FeatureConnectionRepository connections) {
         this.connections = connections;
@@ -36,6 +39,11 @@ public class AutoSpottingIdentityResolver {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setProperties(AsConnectionProperties properties) {
         this.properties = properties;
+    }
+
+    /** Tests only: the clock that decides whether a rotation ExternalId has expired. */
+    void setClock(Clock clock) {
+        this.clock = clock;
     }
 
     private AutoSpottingBlockedException readOnly() {
@@ -59,9 +67,10 @@ public class AutoSpottingIdentityResolver {
     }
 
     /**
-     * The only way to get the secret. Throws for READ_ONLY. Uses {@code external_id} only: during a rotation the
-     * write role keeps the old ExternalId until the customer updates the stack and the next probe promotes
-     * {@code next_external_id} (design 17, OQ-23). Writes fail in that window and the setup panel says so.
+     * The only way to get the secret. Throws for READ_ONLY. The stored {@code external_id} signs writes. During a
+     * rotation, an unexpired {@code next_external_id} is returned as the fallback (OPEN-2): once the customer has
+     * updated the stack, the trust refuses the old ID and the caller retries with the next one for that call only.
+     * Promotion stays with the probe. An expired or open-ended next ID is never returned (least privilege).
      */
     public AutoSpottingWriteCredentials writeCredentials(CloudAccount account) {
         AutoSpottingIdentity identity = resolve(account);
@@ -72,8 +81,11 @@ public class AutoSpottingIdentityResolver {
                 FeatureConnection c = connections.findByCloudAccountIdAndFeature(account.getId(),
                         FeatureConnection.FEATURE_AUTOSPOTTING).orElseThrow(
                         this::readOnly);
+                boolean next = c.getNextExternalId() != null && !c.getNextExternalId().isBlank()
+                        && c.getPendingExpiresAt() != null && clock.instant().isBefore(c.getPendingExpiresAt());
                 yield new AutoSpottingWriteCredentials(c.getRoleArn(), c.getExternalId(),
-                        AwsSessionPolicies.SESSION_NAME);
+                        AwsSessionPolicies.SESSION_NAME, next ? c.getNextExternalId() : null,
+                        next ? c.getPendingExpiresAt() : null);
             }
             case READ_ONLY -> throw readOnly();
         };

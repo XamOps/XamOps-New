@@ -23,6 +23,12 @@ public class AsControlGapRecorder {
     /** The gap reason for this connection, or null while XamOps controls the groups (or there is no connection). */
     static String uncontrolledReason(FeatureConnection c) {
         AsConnectionState state = AsConnectionState.valueOf(c.getState());
+        if (c.getCheckFailingSince() != null && state != AsConnectionState.PENDING
+                && state != AsConnectionState.DISCONNECTED) {
+            // A run of failed role checks counts as lost control from the first failure. If a later check
+            // succeeds, the gap closes at that success, so the whole unknown stretch stays excluded.
+            return FeatureConnectionControlGap.ROLE_MISSING;
+        }
         return switch (state) {
             case ROLE_MISSING -> FeatureConnectionControlGap.ROLE_MISSING;
             case STACK_UNREADABLE -> FeatureConnectionControlGap.STACK_UNREADABLE;
@@ -46,8 +52,14 @@ public class AsControlGapRecorder {
             open.ifPresent(g -> close(g, now));
             return;
         }
-        Instant start = FeatureConnectionControlGap.ROLE_MISSING.equals(reason) && c.getRoleMissingSince() != null
-                ? c.getRoleMissingSince() : now;
+        Instant start = now;
+        if (FeatureConnectionControlGap.ROLE_MISSING.equals(reason)) {
+            if (c.getCheckFailingSince() != null) {
+                start = c.getCheckFailingSince();
+            } else if (c.getRoleMissingSince() != null) {
+                start = c.getRoleMissingSince();
+            }
+        }
         if (open.isPresent()) {
             FeatureConnectionControlGap g = open.get();
             if (g.getReason().equals(reason)) {

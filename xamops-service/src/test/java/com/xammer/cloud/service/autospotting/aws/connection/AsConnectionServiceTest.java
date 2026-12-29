@@ -825,6 +825,24 @@ class AsConnectionServiceTest {
     }
 
     @Test
+    void theFirstFailedCheckStartsTheGapAndASuccessBeforeRoleMissingClearsIt() {
+        connected();
+        assumeDenied();
+        clock.advance(Duration.ofMinutes(15));
+        Instant first = clock.instant();
+        service.verify(account, user);
+        assertThat(rows.get(5L).getState()).isEqualTo("CONNECTED");
+        assertThat(rows.get(5L).getCheckFailingSince()).isEqualTo(first);
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        assertThat(rows.get(5L).getCheckFailingSince()).isEqualTo(first);
+        assumeSucceeds();
+        clock.advance(Duration.ofMinutes(15));
+        service.verify(account, user);
+        assertThat(rows.get(5L).getState()).isEqualTo("CONNECTED");
+        assertThat(rows.get(5L).getCheckFailingSince()).isNull();
+    }
+    @Test
     void threeFailuresMoveConnectedToRoleMissingAndASuccessRestoresIt() {
         connected();
         assumeDenied();

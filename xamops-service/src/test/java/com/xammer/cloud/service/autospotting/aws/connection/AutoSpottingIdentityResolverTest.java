@@ -165,4 +165,43 @@ class AutoSpottingIdentityResolverTest {
         resolver.resolve(account("read-only"));
         verify(repo, never()).save(any());
     }
+
+    // ---- rotation fallback (OPEN-2) ----
+    private static final java.time.Instant NOW = java.time.Instant.parse("2027-01-10T10:00:00Z");
+
+    private AutoSpottingWriteCredentials writeCreds(String next, java.time.Instant expires) {
+        FeatureConnection c = row("CONNECTED", true);
+        c.setNextExternalId(next);
+        c.setPendingExpiresAt(expires);
+        connection(c);
+        resolver.invalidate(5L);
+        resolver.setClock(java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC));
+        return resolver.writeCredentials(account("read-only"));
+    }
+
+    @Test
+    void anUnexpiredNextExternalIdIsOfferedAsTheFallback() {
+        AutoSpottingWriteCredentials w = writeCreds("next-id", NOW.plusSeconds(60));
+        assertThat(w.externalId()).isEqualTo("as-external-id");
+        assertThat(w.fallbackExternalId()).isEqualTo("next-id");
+        assertThat(w.fallbackExpiresAt()).isEqualTo(NOW.plusSeconds(60));
+        assertThat(w.toString()).doesNotContain("next-id").doesNotContain("as-external-id");
+    }
+
+    @Test
+    void anExpiredNextExternalIdIsNeverOffered() {
+        assertThat(writeCreds("next-id", NOW).fallbackExternalId()).isNull();
+        assertThat(writeCreds("next-id", NOW.minusSeconds(1)).fallbackExternalId()).isNull();
+    }
+
+    @Test
+    void aNextExternalIdWithoutAnExpiryIsNeverOffered() {
+        assertThat(writeCreds("next-id", null).fallbackExternalId()).isNull();
+    }
+
+    @Test
+    void noNextExternalIdMeansNoFallback() {
+        assertThat(writeCreds(null, NOW.plusSeconds(60)).fallbackExternalId()).isNull();
+        assertThat(writeCreds(" ", NOW.plusSeconds(60)).fallbackExternalId()).isNull();
+    }
 }
