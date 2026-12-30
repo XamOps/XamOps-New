@@ -32,6 +32,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * protocol $0.30/hour, a Lightsail $5 plan $0.00672/hour ($5 over 744 hours), a Standard Windows
  * WorkSpace $35/month AlwaysOn and $9.75/month AutoStop in us-east-1. Hyderabad lists no Lightsail or
  * WorkSpaces, and only us-east-1 of these four lists Bedrock Provisioned Throughput.
+ *
+ * <p>The Tier 3 prices come from AWS's public bulk price files of 2026-12-30 (see recorded-responses.txt)
+ * and agree with AWS's pages in all four regions: a secret $0.40/month, a KMS key $1/month, a standard
+ * alarm metric $0.10/month and a high-resolution one $0.30/month.
  */
 class AwsPriceQueriesLiveDataTest {
 
@@ -626,7 +630,23 @@ class AwsPriceQueriesLiveDataTest {
                 c("eu-west-1", "workspaces Standard 80/50 Rocky Linux/Included AlwaysOn", r -> AwsPriceQueries.workSpaceMonth(r, "Standard", "Rocky Linux", "Included", "AlwaysOn", 80, 50).orElseThrow(), "34"),
                 c("eu-west-1", "workspaces Standard 80/50 Rocky Linux/Included AutoStop", r -> AwsPriceQueries.workSpaceMonth(r, "Standard", "Rocky Linux", "Included", "AutoStop", 80, 50).orElseThrow(), "11"),
                 c("eu-west-1", "workspaces Value 80/10 Windows/Included AlwaysOn", r -> AwsPriceQueries.workSpaceMonth(r, "Value", "Windows", "Included", "AlwaysOn", 80, 10).orElseThrow(), "27"),
-                c("eu-west-1", "workspaces Value 80/10 Windows/Included AutoStop", r -> AwsPriceQueries.workSpaceMonth(r, "Value", "Windows", "Included", "AutoStop", 80, 10).orElseThrow(), "8")
+                c("eu-west-1", "workspaces Value 80/10 Windows/Included AutoStop", r -> AwsPriceQueries.workSpaceMonth(r, "Value", "Windows", "Included", "AutoStop", 80, 10).orElseThrow(), "8"),
+                c("us-east-1", "secrets manager secret", r -> AwsPriceQueries.secretsManagerSecret(r), "0.4"),
+                c("us-east-1", "kms key", r -> AwsPriceQueries.kmsKey(r), "1"),
+                c("us-east-1", "cw alarm metric", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, false), "0.1"),
+                c("us-east-1", "cw alarm metric high-res", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, true), "0.3"),
+                c("ap-south-1", "secrets manager secret", r -> AwsPriceQueries.secretsManagerSecret(r), "0.4"),
+                c("ap-south-1", "kms key", r -> AwsPriceQueries.kmsKey(r), "1"),
+                c("ap-south-1", "cw alarm metric", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, false), "0.1"),
+                c("ap-south-1", "cw alarm metric high-res", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, true), "0.3"),
+                c("ap-south-2", "secrets manager secret", r -> AwsPriceQueries.secretsManagerSecret(r), "0.4"),
+                c("ap-south-2", "kms key", r -> AwsPriceQueries.kmsKey(r), "1"),
+                c("ap-south-2", "cw alarm metric", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, false), "0.1"),
+                c("ap-south-2", "cw alarm metric high-res", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, true), "0.3"),
+                c("eu-west-1", "secrets manager secret", r -> AwsPriceQueries.secretsManagerSecret(r), "0.4"),
+                c("eu-west-1", "kms key", r -> AwsPriceQueries.kmsKey(r), "1"),
+                c("eu-west-1", "cw alarm metric", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, false), "0.1"),
+                c("eu-west-1", "cw alarm metric high-res", r -> AwsPriceQueries.cloudWatchAlarmMetric(r, true), "0.3")
         );
     }
 

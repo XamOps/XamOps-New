@@ -29,6 +29,7 @@ import software.amazon.awssdk.services.apigateway.ApiGatewayClient;
 import software.amazon.awssdk.services.athena.AthenaClient;
 import software.amazon.awssdk.services.autoscaling.AutoScalingClient;
 import software.amazon.awssdk.services.bedrock.BedrockClient;
+import software.amazon.awssdk.services.backup.BackupClient;
 import software.amazon.awssdk.services.budgets.BudgetsClient;
 import software.amazon.awssdk.services.cloudfront.CloudFrontClient;
 import com.xammer.cloud.service.cur.CostSourceContext;
@@ -855,6 +856,10 @@ public class AwsClientProvider {
 
     public TransferClient getTransferClient(CloudAccount account, String region) {
         return getClient(TransferClient.class, TransferClient.builder(), account, region);
+    }
+
+    public BackupClient getBackupClient(CloudAccount account, String region) {
+        return getClient(BackupClient.class, BackupClient.builder(), account, region);
     }
 
     /** Global Accelerator's API lives only in us-west-2, whatever the accelerator's endpoints. */

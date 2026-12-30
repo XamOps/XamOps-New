@@ -79,6 +79,14 @@ public final class PriceSelector {
             Map.entry(PriceQuery.GLOBAL, Set.of("")));
 
     /**
+     * Services whose usage types start with the region's own code and a hyphen instead of the short
+     * prefix above: KMS writes {@code ap-south-1-KMS-Keys}, {@code us-east-1-KMS-Keys} in every region
+     * (read from the Price List in ten regions on 2026-12-30), and its free tier is
+     * {@code Global-KMS-Requests}, which this cannot match.
+     */
+    static final Set<String> REGION_CODE_PREFIX_SERVICES = Set.of("awskms");
+
+    /**
      * A region launched after the table above: one prefix shaped like every known one (letters, then
      * digits). It cannot swallow a qualifier such as {@code TS-} or {@code Outposts-}, because those
      * have no digits and the table only falls back to this outside us-east-1, where every usage type
@@ -119,7 +127,7 @@ public final class PriceSelector {
      * Never throws for malformed products: they are skipped and counted in the detail.
      */
     public static Selection select(PriceQuery query, List<String> priceList) {
-        Pattern usageType = usageTypePattern(query.regionCode(), query.usageTypeSuffix());
+        Pattern usageType = usageTypePattern(query.serviceCode(), query.regionCode(), query.usageTypeSuffix());
         String wantedUnit = normaliseUnit(query.unit());
         List<Candidate> candidates = new ArrayList<>();
         int unreadable = 0;
@@ -197,9 +205,20 @@ public final class PriceSelector {
 
     /** The usage type pattern: the region's prefix, then exactly the suffix asked for. */
     static Pattern usageTypePattern(String regionCode, String suffix) {
+        return usageTypePattern(null, regionCode, suffix);
+    }
+
+    /**
+     * {@link #usageTypePattern(String, String)} for one Price List service: a service in
+     * {@link #REGION_CODE_PREFIX_SERVICES} takes the region code and a hyphen as its only prefix.
+     */
+    static Pattern usageTypePattern(String serviceCode, String regionCode, String suffix) {
         Set<String> prefixes = REGION_USAGE_PREFIXES.get(regionCode);
         String prefix;
-        if (prefixes == null) {
+        if (serviceCode != null && REGION_CODE_PREFIX_SERVICES.contains(serviceCode)
+                && !PriceQuery.GLOBAL.equals(regionCode)) {
+            prefix = "(?:" + Pattern.quote(regionCode + "-") + ")";
+        } else if (prefixes == null) {
             prefix = "(?:" + UNKNOWN_REGION_PREFIX + ")";
         } else {
             List<String> alternatives = new ArrayList<>();

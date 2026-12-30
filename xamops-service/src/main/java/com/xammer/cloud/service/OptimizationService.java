@@ -118,6 +118,7 @@ public class OptimizationService {
     private final ManagedServiceWasteChecks managedServiceChecks;
     /** Provisioned capacity billed whether used or not (MQ, DMS, FSx, WorkSpaces, ...), same catalog. */
     private final ProvisionedServiceWasteChecks provisionedServiceChecks;
+    private final HousekeepingWasteChecks housekeepingChecks;
     private final CloudListService cloudListService;
     private final RedisCacheService redisCache;
     private final CachedDataRepository cachedDataRepository;
@@ -244,6 +245,7 @@ public class OptimizationService {
         this.pricingService = pricingService;
         this.managedServiceChecks = new ManagedServiceWasteChecks(awsClientProvider, pricingService);
         this.provisionedServiceChecks = new ProvisionedServiceWasteChecks(awsClientProvider, pricingService);
+        this.housekeepingChecks = new HousekeepingWasteChecks(awsClientProvider, pricingService);
         this.cloudListService = cloudListService;
         this.redisCache = redisCache;
         this.cachedDataRepository = cachedDataRepository;
@@ -1083,7 +1085,18 @@ public class OptimizationService {
                         ElasticBeanstalkClient.SERVICE_METADATA_ID, "Idle Elastic Beanstalk Environments"),
                 managedServiceCheck(account, activeRegions, provisionedServiceChecks::lightsailWaste,
                         LightsailClient.SERVICE_METADATA_ID, "Unused Lightsail Resources"),
-                findIdleGlobalAccelerators(account));
+                findIdleGlobalAccelerators(account),
+                managedServiceCheck(account, activeRegions, housekeepingChecks::unusedSecrets,
+                        software.amazon.awssdk.services.secretsmanager.SecretsManagerClient.SERVICE_METADATA_ID,
+                        "Unused Secrets Manager Secrets"),
+                managedServiceCheck(account, activeRegions, housekeepingChecks::disabledKmsKeys,
+                        software.amazon.awssdk.services.kms.KmsClient.SERVICE_METADATA_ID, "Disabled KMS Keys"),
+                managedServiceCheck(account, activeRegions, housekeepingChecks::orphanedAlarms,
+                        CloudWatchClient.SERVICE_METADATA_ID, "CloudWatch Alarms on Deleted Resources"),
+                managedServiceCheck(account, activeRegions, housekeepingChecks::orphanedBackupRecoveryPoints,
+                        software.amazon.awssdk.services.backup.BackupClient.SERVICE_METADATA_ID,
+                        "Orphaned Backup Recovery Points"),
+                findStaleMultipartUploads(account));
         } finally {
             CURRENT_WASTE_SCAN.remove();
         }
@@ -1139,7 +1152,24 @@ public class OptimizationService {
         });
     }
 
-    /** One {@link ManagedServiceWasteChecks} or {@link ProvisionedServiceWasteChecks} check, run in every active region. */
+    /** Incomplete S3 multipart uploads, once per account: each bucket is read in its own region. */
+    private CompletableFuture<List<DashboardData.WastedResource>> findStaleMultipartUploads(CloudAccount account) {
+        WasteScanRun scan = CURRENT_WASTE_SCAN.get();
+        return wasteCheckAsync(() -> {
+            try {
+                return housekeepingChecks.staleMultipartUploads(account);
+            } catch (Exception e) {
+                logger.warn("S3 multipart upload scan failed: {}", e.getMessage());
+                recordWasteFailure(scan, "Incomplete S3 Multipart Uploads", null, e);
+                return Collections.<DashboardData.WastedResource>emptyList();
+            }
+        });
+    }
+
+    /**
+     * One {@link ManagedServiceWasteChecks}, {@link ProvisionedServiceWasteChecks} or
+     * {@link HousekeepingWasteChecks} check, run in every active region.
+     */
     private CompletableFuture<List<DashboardData.WastedResource>> managedServiceCheck(CloudAccount account,
             List<DashboardData.RegionStatus> activeRegions,
             java.util.function.BiFunction<CloudAccount, String, List<DashboardData.WastedResource>> check,

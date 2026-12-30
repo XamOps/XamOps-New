@@ -1,0 +1,320 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "aws-kms-Requests-Asymmetric-RSA_2048",
+    "groupDescription": "AWS KMS Asymmetric Requests RSA_2048",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Requests-Asymmetric-RSA_2048"
+   },
+   "productFamily": null,
+   "sku": "7SHRD3PHZA5YNTNH"
+  },
+  "terms": {
+   "OnDemand": {
+    "7SHRD3PHZA5YNTNH.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7SHRD3PHZA5YNTNH.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per 10000 KMS RSA 2048 requests in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000030000"
+       },
+       "rateCode": "7SHRD3PHZA5YNTNH.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "7SHRD3PHZA5YNTNH",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-MLDSA",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair MLDSA",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Requests-GenerateDatakeyPair-MLDSA"
+   },
+   "productFamily": null,
+   "sku": "BVQNJGVR3WA8ZN2R"
+  },
+  "terms": {
+   "OnDemand": {
+    "BVQNJGVR3WA8ZN2R.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "BVQNJGVR3WA8ZN2R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per 10000 Requests for AWS KMS API Requests Generate Data Key Pair MLDSA in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "BVQNJGVR3WA8ZN2R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "BVQNJGVR3WA8ZN2R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-APIRequest-All",
+    "groupDescription": "All AWS KMS API requests",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Requests"
+   },
+   "productFamily": "API Request",
+   "sku": "EZCZH4NG992U5FTR"
+  },
+  "terms": {
+   "OnDemand": {
+    "EZCZH4NG992U5FTR.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EZCZH4NG992U5FTR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per 10000 KMS requests in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000030000"
+       },
+       "rateCode": "EZCZH4NG992U5FTR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "EZCZH4NG992U5FTR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-ECC",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair ECC",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Requests-GenerateDatakeyPair-ECC"
+   },
+   "productFamily": null,
+   "sku": "PTSX694DQY3ZDP6T"
+  },
+  "terms": {
+   "OnDemand": {
+    "PTSX694DQY3ZDP6T.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PTSX694DQY3ZDP6T.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1 per 10000 ECC Generate Data Key Pair Requests in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "PTSX694DQY3ZDP6T.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "PTSX694DQY3ZDP6T",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-RSA",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair RSA",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Requests-GenerateDatakeyPair-RSA"
+   },
+   "productFamily": null,
+   "sku": "RGEEB5DEEWWJSYS6"
+  },
+  "terms": {
+   "OnDemand": {
+    "RGEEB5DEEWWJSYS6.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RGEEB5DEEWWJSYS6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$12 per 10000 RSA Generate Data Key Pair Requests in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0012000000"
+       },
+       "rateCode": "RGEEB5DEEWWJSYS6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "RGEEB5DEEWWJSYS6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Keys"
+   },
+   "productFamily": "Encryption Key",
+   "sku": "S5B9SZ8YXV74GJYV"
+  },
+  "terms": {
+   "OnDemand": {
+    "S5B9SZ8YXV74GJYV.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "S5B9SZ8YXV74GJYV.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1 per customer managed KMS key version in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0000000000"
+       },
+       "rateCode": "S5B9SZ8YXV74GJYV.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Keys"
+      }
+     },
+     "sku": "S5B9SZ8YXV74GJYV",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-Asymmetric",
+    "groupDescription": "AWS KMS Asymmetric Requests except RSA_2048API",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Requests-Asymmetric"
+   },
+   "productFamily": null,
+   "sku": "U2FFBRN92MVVYFZF"
+  },
+  "terms": {
+   "OnDemand": {
+    "U2FFBRN92MVVYFZF.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "U2FFBRN92MVVYFZF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.15 per 10000 KMS Asymmetric Requests excluding RSA 2048 in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000150000"
+       },
+       "rateCode": "U2FFBRN92MVVYFZF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "U2FFBRN92MVVYFZF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-MLKEM",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair MLKEM",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "ap-south-2-KMS-Requests-GenerateDatakeyPair-MLKEM"
+   },
+   "productFamily": null,
+   "sku": "WTSFGEJP28UZVXY4"
+  },
+  "terms": {
+   "OnDemand": {
+    "WTSFGEJP28UZVXY4.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "WTSFGEJP28UZVXY4.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per 10000 Requests for AWS KMS API Requests Generate Data Key Pair MLKEM in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "WTSFGEJP28UZVXY4.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "WTSFGEJP28UZVXY4",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

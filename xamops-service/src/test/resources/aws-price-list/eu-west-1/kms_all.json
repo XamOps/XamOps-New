@@ -1,0 +1,320 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-ECC",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair ECC",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Requests-GenerateDatakeyPair-ECC"
+   },
+   "productFamily": null,
+   "sku": "5VMB3GDJK8EVFSDB"
+  },
+  "terms": {
+   "OnDemand": {
+    "5VMB3GDJK8EVFSDB.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5VMB3GDJK8EVFSDB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1 per 10000 ECC Generate Data Key Pair Requests in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "5VMB3GDJK8EVFSDB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "5VMB3GDJK8EVFSDB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-APIRequest-All",
+    "groupDescription": "All AWS KMS API requests",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Requests"
+   },
+   "productFamily": "API Request",
+   "sku": "EVSMZX4D7HGSBAQF"
+  },
+  "terms": {
+   "OnDemand": {
+    "EVSMZX4D7HGSBAQF.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EVSMZX4D7HGSBAQF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per 10000 KMS requests in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000030000"
+       },
+       "rateCode": "EVSMZX4D7HGSBAQF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "EVSMZX4D7HGSBAQF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-Asymmetric",
+    "groupDescription": "AWS KMS Asymmetric Requests except RSA_2048API",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Requests-Asymmetric"
+   },
+   "productFamily": null,
+   "sku": "EYQY7XGVYUVXDM4F"
+  },
+  "terms": {
+   "OnDemand": {
+    "EYQY7XGVYUVXDM4F.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EYQY7XGVYUVXDM4F.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.15 per 10000 KMS Asymmetric Requests excluding RSA 2048 in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000150000"
+       },
+       "rateCode": "EYQY7XGVYUVXDM4F.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "EYQY7XGVYUVXDM4F",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-RSA",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair RSA",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Requests-GenerateDatakeyPair-RSA"
+   },
+   "productFamily": null,
+   "sku": "FTZBUM5QNB538DP8"
+  },
+  "terms": {
+   "OnDemand": {
+    "FTZBUM5QNB538DP8.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FTZBUM5QNB538DP8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$12 per 10000 RSA Generate Data Key Pair Requests in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0012000000"
+       },
+       "rateCode": "FTZBUM5QNB538DP8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "FTZBUM5QNB538DP8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Keys"
+   },
+   "productFamily": "Encryption Key",
+   "sku": "GD24Q3NRUQ5AFYNR"
+  },
+  "terms": {
+   "OnDemand": {
+    "GD24Q3NRUQ5AFYNR.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GD24Q3NRUQ5AFYNR.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1 per customer managed KMS key version in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0000000000"
+       },
+       "rateCode": "GD24Q3NRUQ5AFYNR.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Keys"
+      }
+     },
+     "sku": "GD24Q3NRUQ5AFYNR",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-MLKEM",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair MLKEM",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Requests-GenerateDatakeyPair-MLKEM"
+   },
+   "productFamily": null,
+   "sku": "HPC5DBHDYRM9WB6R"
+  },
+  "terms": {
+   "OnDemand": {
+    "HPC5DBHDYRM9WB6R.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "HPC5DBHDYRM9WB6R.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per 10000 Requests for AWS KMS API Requests Generate Data Key Pair MLKEM in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "HPC5DBHDYRM9WB6R.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "HPC5DBHDYRM9WB6R",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "aws-kms-Requests-Asymmetric-RSA_2048",
+    "groupDescription": "AWS KMS Asymmetric Requests RSA_2048",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Requests-Asymmetric-RSA_2048"
+   },
+   "productFamily": null,
+   "sku": "SQRX9FJCBSMCSJ62"
+  },
+  "terms": {
+   "OnDemand": {
+    "SQRX9FJCBSMCSJ62.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "SQRX9FJCBSMCSJ62.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per 10000 KMS RSA 2048 requests in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000030000"
+       },
+       "rateCode": "SQRX9FJCBSMCSJ62.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "SQRX9FJCBSMCSJ62",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-MLDSA",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair MLDSA",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "eu-west-1-KMS-Requests-GenerateDatakeyPair-MLDSA"
+   },
+   "productFamily": null,
+   "sku": "ZMAXHYTHCSUXN79Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "ZMAXHYTHCSUXN79Z.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "ZMAXHYTHCSUXN79Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per 10000 Requests for AWS KMS API Requests Generate Data Key Pair MLDSA in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "ZMAXHYTHCSUXN79Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "ZMAXHYTHCSUXN79Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

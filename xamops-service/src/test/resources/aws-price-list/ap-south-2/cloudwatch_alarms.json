@@ -1,0 +1,248 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "High Resolution",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-CW:HighResAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "5WFAEXJTGQWBZ29C"
+  },
+  "terms": {
+   "OnDemand": {
+    "5WFAEXJTGQWBZ29C.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5WFAEXJTGQWBZ29C.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per alarm metric month (high resolution) - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "5WFAEXJTGQWBZ29C.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "5WFAEXJTGQWBZ29C",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "PromQL Alarm",
+    "groupDescription": "CloudWatch Alarms Evaluating PromQL Queries",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-CW:PromQLAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "5Y7VST25M8H6R9RY"
+  },
+  "terms": {
+   "OnDemand": {
+    "5Y7VST25M8H6R9RY.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "5Y7VST25M8H6R9RY.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per Alarm in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "5Y7VST25M8H6R9RY.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "5Y7VST25M8H6R9RY",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-CW:AlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "A7TRWKDQUDZB33E6"
+  },
+  "terms": {
+   "OnDemand": {
+    "A7TRWKDQUDZB33E6.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "A7TRWKDQUDZB33E6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per alarm metric month (standard resolution) - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "A7TRWKDQUDZB33E6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "A7TRWKDQUDZB33E6",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Composite",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-CW:CompositeAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "CA7PS8JY285AFBRF"
+  },
+  "terms": {
+   "OnDemand": {
+    "CA7PS8JY285AFBRF.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CA7PS8JY285AFBRF.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.50 per composite alarm month - Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5000000000"
+       },
+       "rateCode": "CA7PS8JY285AFBRF.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "CA7PS8JY285AFBRF",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Metrics Insights Alarms",
+    "groupDescription": "CloudWatch Alarms evaluating Metrics Insights queries",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-CW:MetricInsightAlarmUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "RPVJCSG6SUBSU2VB"
+  },
+  "terms": {
+   "OnDemand": {
+    "RPVJCSG6SUBSU2VB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "RPVJCSG6SUBSU2VB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per metric analyzed by the alarm per month",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "RPVJCSG6SUBSU2VB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "RPVJCSG6SUBSU2VB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Log Alarm",
+    "groupDescription": "CloudWatch Alarms evaluting log queries",
+    "location": "Asia Pacific (Hyderabad)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "ap-south-2",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "APS5-CW:LogAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "UGH36665933FR6HC"
+  },
+  "terms": {
+   "OnDemand": {
+    "UGH36665933FR6HC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UGH36665933FR6HC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per Alarm in Asia Pacific (Hyderabad)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "UGH36665933FR6HC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "UGH36665933FR6HC",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

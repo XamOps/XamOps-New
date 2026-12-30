@@ -14,7 +14,8 @@ import java.util.Optional;
  *
  * <p>Each usage type and unit here was read from the live Price List in us-east-1, ap-south-1,
  * ap-south-2 and eu-west-1 on 2026-12-29; the recorded responses are the fixtures in
- * {@code AwsPriceQueriesLiveDataTest}. A query names one product only: the filters narrow what AWS
+ * {@code AwsPriceQueriesLiveDataTest}. The Secrets Manager, KMS and CloudWatch alarm products were read
+ * on 2026-12-30 from AWS's public bulk price files for ten regions, the same products GetProducts returns. A query names one product only: the filters narrow what AWS
  * returns, and {@link PriceSelector} keeps the product whose usage type is exactly the one given.
  */
 public final class AwsPriceQueries {
@@ -49,6 +50,8 @@ public final class AwsPriceQueries {
     static final String BEDROCK = "AmazonBedrock";
     static final String LIGHTSAIL = "AmazonLightsail";
     static final String WORKSPACES = "AmazonWorkSpaces";
+    static final String SECRETS_MANAGER = "AWSSecretsManager";
+    static final String KMS = "awskms";
 
     private static final String GB_MONTH = "GB-Mo";
     private static final String HOURS = "Hrs";
@@ -844,6 +847,39 @@ public final class AwsPriceQueries {
     }
 
     /**
+     * Month of one Secrets Manager secret; each replica is billed the same in its own region. The usage
+     * type is {@code -Secrets} in most regions and {@code APS1-AWSSecretsManager-Secret} in Singapore, so
+     * the product is named by its family and group, one per region.
+     */
+    public static PriceQuery secretsManagerSecret(String region) {
+        return PriceQuery.of(SECRETS_MANAGER, region,
+                List.of(Filter.term("productFamily", "Secret"), Filter.term("group", "AWSSecretsManager-Secret")),
+                PriceQuery.ANY_USAGE_TYPE, "Secrets");
+    }
+
+    /**
+     * Month of one customer managed KMS key version: the key, and each of its first two rotated key
+     * materials. Usage types start with the region code ({@code ap-south-1-KMS-Keys}); see
+     * {@link PriceSelector#REGION_CODE_PREFIX_SERVICES}.
+     */
+    public static PriceQuery kmsKey(String region) {
+        return PriceQuery.of(KMS, region, List.of(Filter.term("productFamily", "Encryption Key")), "KMS-Keys",
+                "Keys");
+    }
+
+    /**
+     * Month of one metric of a CloudWatch metric alarm, at standard (a period of a minute or more) or high
+     * resolution. The account's first ten standard alarm metrics are free (a separate global product,
+     * {@code Global-CW:AlarmMonitorUsage}, that this does not select).
+     */
+    public static PriceQuery cloudWatchAlarmMetric(String region, boolean highResolution) {
+        return PriceQuery.of(CLOUDWATCH, region,
+                List.of(Filter.term("productFamily", "Alarm"), Filter.term("group", "Alarm"),
+                        Filter.term("alarmType", highResolution ? "High Resolution" : "Standard")),
+                highResolution ? "CW:HighResAlarmMonitorUsage" : "CW:AlarmMonitorUsage", "Alarms");
+    }
+
+    /**
      * Month of one WorkSpaces Personal WorkSpace's hardware: the whole fee when AlwaysOn, the monthly part
      * when AutoStop (its hours are billed only while it runs). WorkSpaces usage codes ({@code AW-HW-1})
      * carry no meaning, so the attributes name the product; two left at different prices are AMBIGUOUS.
@@ -918,6 +954,10 @@ public final class AwsPriceQueries {
         all.add(sageMakerNotebookStorage(region));
         all.add(lightsailDisk(region));
         all.add(lightsailUnusedStaticIp(region));
+        all.add(secretsManagerSecret(region));
+        all.add(kmsKey(region));
+        all.add(cloudWatchAlarmMetric(region, false));
+        all.add(cloudWatchAlarmMetric(region, true));
         all.sort(java.util.Comparator.comparing(PriceQuery::key));
         return all;
     }

@@ -759,7 +759,9 @@ public class DashboardData {
         "Amazon MQ Broker", "DMS Replication Instance", "FSx File System", "WorkSpace", "Transfer Family Server",
         "Client VPN Endpoint", "Site-to-Site VPN Connection", "Global Accelerator", "Dedicated Host",
         "Bedrock Provisioned Throughput", "SageMaker Notebook Instance", "Elastic Beanstalk Environment",
-        "Lightsail Instance", "Lightsail Static IP", "Lightsail Disk");
+        "Lightsail Instance", "Lightsail Static IP", "Lightsail Disk",
+        // Housekeeping: deleting a secret, key, alarm, upload or backup cannot be undone once it completes.
+        "Secrets Manager Secret", "KMS Key", "CloudWatch Alarm", "S3 Multipart Uploads", "Backup Recovery Points");
 
     /** Marks this finding as a recommendation only; see {@link #advisoryOnly}. */
     public WastedResource advisory() {

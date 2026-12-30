@@ -1,0 +1,248 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "High Resolution",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "CW:HighResAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "7BK9TRWG8E43D4AJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "7BK9TRWG8E43D4AJ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "7BK9TRWG8E43D4AJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per alarm metric month (high resolution) - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "7BK9TRWG8E43D4AJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "7BK9TRWG8E43D4AJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "CW:AlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "EVETVUGEN3MUTMXM"
+  },
+  "terms": {
+   "OnDemand": {
+    "EVETVUGEN3MUTMXM.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "EVETVUGEN3MUTMXM.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per alarm metric month (standard resolution) - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "EVETVUGEN3MUTMXM.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "EVETVUGEN3MUTMXM",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Composite",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "CW:CompositeAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "FXNEUU7HXFXDQXC8"
+  },
+  "terms": {
+   "OnDemand": {
+    "FXNEUU7HXFXDQXC8.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "FXNEUU7HXFXDQXC8.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.50 per composite alarm month - US East (Northern Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5000000000"
+       },
+       "rateCode": "FXNEUU7HXFXDQXC8.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "FXNEUU7HXFXDQXC8",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "PromQL Alarm",
+    "groupDescription": "CloudWatch Alarms Evaluating PromQL Queries",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "CW:PromQLAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "MFT6JXUN3UR6ERA2"
+  },
+  "terms": {
+   "OnDemand": {
+    "MFT6JXUN3UR6ERA2.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MFT6JXUN3UR6ERA2.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per Alarm in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "MFT6JXUN3UR6ERA2.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "MFT6JXUN3UR6ERA2",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Log Alarm",
+    "groupDescription": "CloudWatch Alarms evaluting log queries",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "CW:LogAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "UXKUMCH4YEWJMW5B"
+  },
+  "terms": {
+   "OnDemand": {
+    "UXKUMCH4YEWJMW5B.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UXKUMCH4YEWJMW5B.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per Alarm in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "UXKUMCH4YEWJMW5B.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "UXKUMCH4YEWJMW5B",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Metrics Insights Alarms",
+    "groupDescription": "CloudWatch Alarms evaluating Metrics Insights queries",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "CW:MetricInsightAlarmUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "X9FFXZTM9G9GQZPA"
+  },
+  "terms": {
+   "OnDemand": {
+    "X9FFXZTM9G9GQZPA.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "X9FFXZTM9G9GQZPA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per metric analyzed by the alarm per month",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "X9FFXZTM9G9GQZPA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "X9FFXZTM9G9GQZPA",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

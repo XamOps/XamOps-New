@@ -67,6 +67,11 @@ const SERVICE_ICONS: Record<string, string> = {
   'Lightsail Instance':  'mdi:sail-boat',
   'Lightsail Static IP': 'mdi:ip-outline',
   'Lightsail Disk':      'mdi:harddisk',
+  'Secrets Manager Secret': 'mdi:shield-key-outline',
+  'KMS Key':             'mdi:key-variant',
+  'CloudWatch Alarm':    'mdi:bell-sleep-outline',
+  'S3 Multipart Uploads': 'mdi:file-upload-outline',
+  'Backup Recovery Points': 'mdi:backup-restore',
 };
 
 const WasteResourceGroup: React.FC<WasteResourceGroupProps> = ({

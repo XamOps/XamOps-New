@@ -1,0 +1,320 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-MLDSA",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair MLDSA",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Requests-GenerateDatakeyPair-MLDSA"
+   },
+   "productFamily": null,
+   "sku": "CU4RJWV7TNFHHX2N"
+  },
+  "terms": {
+   "OnDemand": {
+    "CU4RJWV7TNFHHX2N.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CU4RJWV7TNFHHX2N.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per 10000 Requests for AWS KMS API Requests Generate Data Key Pair MLDSA in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "CU4RJWV7TNFHHX2N.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "CU4RJWV7TNFHHX2N",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "aws-kms-Requests-Asymmetric-RSA_2048",
+    "groupDescription": "AWS KMS Asymmetric Requests RSA_2048",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Requests-Asymmetric-RSA_2048"
+   },
+   "productFamily": null,
+   "sku": "D2442XTM4G9ABTHW"
+  },
+  "terms": {
+   "OnDemand": {
+    "D2442XTM4G9ABTHW.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "D2442XTM4G9ABTHW.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per 10000 KMS RSA 2048 requests in US East (N. Virgina)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000030000"
+       },
+       "rateCode": "D2442XTM4G9ABTHW.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "D2442XTM4G9ABTHW",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-RSA",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair RSA",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Requests-GenerateDatakeyPair-RSA"
+   },
+   "productFamily": null,
+   "sku": "K6RTGXAZD26D3JJQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "K6RTGXAZD26D3JJQ.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "K6RTGXAZD26D3JJQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$12 per 10000 RSA Generate Data Key Pair Requests in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0012000000"
+       },
+       "rateCode": "K6RTGXAZD26D3JJQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "K6RTGXAZD26D3JJQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-APIRequest-All",
+    "groupDescription": "All AWS KMS API requests",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Requests"
+   },
+   "productFamily": "API Request",
+   "sku": "MFEBZPX8NHM5FY7Z"
+  },
+  "terms": {
+   "OnDemand": {
+    "MFEBZPX8NHM5FY7Z.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MFEBZPX8NHM5FY7Z.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.03 per 10000 KMS requests in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000030000"
+       },
+       "rateCode": "MFEBZPX8NHM5FY7Z.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "MFEBZPX8NHM5FY7Z",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-Asymmetric",
+    "groupDescription": "AWS KMS Asymmetric Requests except RSA_2048API",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Requests-Asymmetric"
+   },
+   "productFamily": null,
+   "sku": "MS4387UGYYR785BJ"
+  },
+  "terms": {
+   "OnDemand": {
+    "MS4387UGYYR785BJ.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "MS4387UGYYR785BJ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.15 per 10000 KMS Asymmetric Requests excluding RSA 2048 in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000150000"
+       },
+       "rateCode": "MS4387UGYYR785BJ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "MS4387UGYYR785BJ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-ECC",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair ECC",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Requests-GenerateDatakeyPair-ECC"
+   },
+   "productFamily": null,
+   "sku": "NNYDKMC6UDJC5BNA"
+  },
+  "terms": {
+   "OnDemand": {
+    "NNYDKMC6UDJC5BNA.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NNYDKMC6UDJC5BNA.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.1 per 10000 ECC Generate Data Key Pair Requests in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "NNYDKMC6UDJC5BNA.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "NNYDKMC6UDJC5BNA",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Keys"
+   },
+   "productFamily": "Encryption Key",
+   "sku": "U553K98XGDXCYHWS"
+  },
+  "terms": {
+   "OnDemand": {
+    "U553K98XGDXCYHWS.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "U553K98XGDXCYHWS.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$1 per customer managed KMS key version in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "1.0000000000"
+       },
+       "rateCode": "U553K98XGDXCYHWS.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Keys"
+      }
+     },
+     "sku": "U553K98XGDXCYHWS",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "group": "awskms-Requests-GenerateDatakeyPair-MLKEM",
+    "groupDescription": "AWS KMS API Requests GenerateDatakeyPair MLKEM",
+    "location": "US East (N. Virginia)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "us-east-1",
+    "servicecode": "awskms",
+    "servicename": "AWS Key Management Service",
+    "usagetype": "us-east-1-KMS-Requests-GenerateDatakeyPair-MLKEM"
+   },
+   "productFamily": null,
+   "sku": "UGEWS24EKVBGMQB6"
+  },
+  "terms": {
+   "OnDemand": {
+    "UGEWS24EKVBGMQB6.JRTCKXETXF": {
+     "effectiveDate": "2026-11-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "UGEWS24EKVBGMQB6.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per 10000 Requests for AWS KMS API Requests Generate Data Key Pair MLKEM in US East (N. Virginia)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.0000100000"
+       },
+       "rateCode": "UGEWS24EKVBGMQB6.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Requests"
+      }
+     },
+     "sku": "UGEWS24EKVBGMQB6",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

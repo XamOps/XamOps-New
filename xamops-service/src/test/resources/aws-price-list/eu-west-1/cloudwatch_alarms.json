@@ -1,0 +1,248 @@
+[
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "PromQL Alarm",
+    "groupDescription": "CloudWatch Alarms Evaluating PromQL Queries",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-CW:PromQLAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "356V37BH75YT9GQC"
+  },
+  "terms": {
+   "OnDemand": {
+    "356V37BH75YT9GQC.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "356V37BH75YT9GQC.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per Alarm in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "356V37BH75YT9GQC.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "356V37BH75YT9GQC",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Metrics Insights Alarms",
+    "groupDescription": "CloudWatch Alarms evaluating Metrics Insights queries",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-CW:MetricInsightAlarmUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "3SQ8GU5XV2HPHF45"
+  },
+  "terms": {
+   "OnDemand": {
+    "3SQ8GU5XV2HPHF45.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "3SQ8GU5XV2HPHF45.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per metric analyzed by the alarm per month",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "3SQ8GU5XV2HPHF45.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "3SQ8GU5XV2HPHF45",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Log Alarm",
+    "groupDescription": "CloudWatch Alarms evaluting log queries",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-CW:LogAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "CTRN52UAPUV2QBGB"
+  },
+  "terms": {
+   "OnDemand": {
+    "CTRN52UAPUV2QBGB.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "CTRN52UAPUV2QBGB.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per Alarm in EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "CTRN52UAPUV2QBGB.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "CTRN52UAPUV2QBGB",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Standard",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-CW:AlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "GDMKAEDCSYJAKBZQ"
+  },
+  "terms": {
+   "OnDemand": {
+    "GDMKAEDCSYJAKBZQ.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "GDMKAEDCSYJAKBZQ.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.10 per alarm metric month (standard resolution) - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.1000000000"
+       },
+       "rateCode": "GDMKAEDCSYJAKBZQ.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "GDMKAEDCSYJAKBZQ",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "High Resolution",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-CW:HighResAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "NMPYB5JQS73AVJ2X"
+  },
+  "terms": {
+   "OnDemand": {
+    "NMPYB5JQS73AVJ2X.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "NMPYB5JQS73AVJ2X.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.30 per alarm metric month (high resolution) - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.3000000000"
+       },
+       "rateCode": "NMPYB5JQS73AVJ2X.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "NMPYB5JQS73AVJ2X",
+     "termAttributes": {}
+    }
+   }
+  }
+ },
+ {
+  "product": {
+   "attributes": {
+    "alarmType": "Composite",
+    "group": "Alarm",
+    "groupDescription": "CloudWatch Alarms",
+    "location": "EU (Ireland)",
+    "locationType": "AWS Region",
+    "operation": "",
+    "regionCode": "eu-west-1",
+    "servicecode": "AmazonCloudWatch",
+    "servicename": "AmazonCloudWatch",
+    "usagetype": "EU-CW:CompositeAlarmMonitorUsage"
+   },
+   "productFamily": "Alarm",
+   "sku": "PCA83E472SWGDC9E"
+  },
+  "terms": {
+   "OnDemand": {
+    "PCA83E472SWGDC9E.JRTCKXETXF": {
+     "effectiveDate": "2026-12-01T00:00:00Z",
+     "offerTermCode": "JRTCKXETXF",
+     "priceDimensions": {
+      "PCA83E472SWGDC9E.JRTCKXETXF.6YS6EN2CT7": {
+       "appliesTo": [],
+       "beginRange": "0",
+       "description": "$0.50 per composite alarm month - EU (Ireland)",
+       "endRange": "Inf",
+       "pricePerUnit": {
+        "USD": "0.5000000000"
+       },
+       "rateCode": "PCA83E472SWGDC9E.JRTCKXETXF.6YS6EN2CT7",
+       "unit": "Alarms"
+      }
+     },
+     "sku": "PCA83E472SWGDC9E",
+     "termAttributes": {}
+    }
+   }
+  }
+ }
+]

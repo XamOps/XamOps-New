@@ -22,3 +22,13 @@ rows, SageMaker's training and hosting hours and volumes, Lightsail's other bund
 licences and running modes. Global Accelerator's fixed fee has no region: global/ holds it, recorded
 without a region filter. Hyderabad has no Lightsail or WorkSpaces products, and only us-east-1 of these
 four regions lists Bedrock Provisioned Throughput. In Ireland Amazon MQ's usage types start EUW1-, not EU-.
+
+The Tier 3 waste checks' prices (Secrets Manager secrets, customer managed KMS keys and CloudWatch alarm
+metrics) were taken on 2026-12-30 from AWS's public bulk price files
+(pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<service>/current/<region>/index.json, published
+2026-12-10 for Secrets Manager and KMS and 2026-12-17 for CloudWatch), not from GetProducts: they are the
+same products, and each file here holds the ones a GetProducts call with that regionCode returns,
+trimmed the same way. cloudwatch_alarms holds every alarm product of the region, so the composite,
+Metrics Insights, log, PromQL and high-resolution alarms are the look-alikes the queries must not
+select. Global free-tier products (Global-KMS-Requests, Global-CW:AlarmMonitorUsage) have no region code,
+so no regional call returns them. KMS usage types start with the region code (us-east-1-KMS-Keys).

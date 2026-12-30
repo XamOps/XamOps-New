@@ -601,6 +601,10 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>globalaccelerator</artifactId>
         </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>backup</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>com.google.cloud</groupId>

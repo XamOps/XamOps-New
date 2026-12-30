@@ -97,6 +97,11 @@ describe('WasteResourceGroup managed-service icons', () => {
     ['Lightsail Instance', 'mdi:sail-boat'],
     ['Lightsail Static IP', 'mdi:ip-outline'],
     ['Lightsail Disk', 'mdi:harddisk'],
+    ['Secrets Manager Secret', 'mdi:shield-key-outline'],
+    ['KMS Key', 'mdi:key-variant'],
+    ['CloudWatch Alarm', 'mdi:bell-sleep-outline'],
+    ['S3 Multipart Uploads', 'mdi:file-upload-outline'],
+    ['Backup Recovery Points', 'mdi:backup-restore'],
   ])('shows a %s group with its own icon, as a recommendation', (resourceType, icon) => {
     const { container } = render(
       <WasteResourceGroup serviceType={resourceType} resources={[row(resourceType)]} isOpen onToggle={vi.fn()} />,

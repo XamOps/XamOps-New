@@ -176,4 +176,38 @@ class PriceSelectorTest {
         assertThat(s.status()).isEqualTo(CatalogPrice.Status.FOUND);
         assertThat(s.sku()).isEqualTo("A");
     }
+
+    @Test
+    @DisplayName("KMS usage types start with the region code, in every region, and only KMS's do")
+    void kmsRegionCodePrefix() {
+        var mumbai = PriceSelector.usageTypePattern("awskms", "ap-south-1", "KMS-Keys");
+        assertThat(mumbai.matcher("ap-south-1-KMS-Keys").matches()).isTrue();
+        assertThat(mumbai.matcher("APS3-KMS-Keys").matches()).isFalse();
+        assertThat(mumbai.matcher("ap-south-2-KMS-Keys").matches()).as("Hyderabad's key").isFalse();
+        assertThat(mumbai.matcher("KMS-Keys").matches()).isFalse();
+        assertThat(PriceSelector.usageTypePattern("awskms", "us-east-1", "KMS-Keys").matcher("KMS-Keys").matches())
+                .as("us-east-1's empty prefix is not KMS's").isFalse();
+        assertThat(PriceSelector.usageTypePattern("awskms", "us-east-1", "KMS-Requests")
+                .matcher("Global-KMS-Requests").matches()).as("the global free tier").isFalse();
+        assertThat(PriceSelector.usageTypePattern("AmazonEC2", "ap-south-1", "KMS-Keys")
+                .matcher("ap-south-1-KMS-Keys").matches()).as("other services keep the short prefix").isFalse();
+
+        PriceSelector.Selection s = PriceSelector.select(AwsPriceQueries.kmsKey("ap-south-1"), List.of(
+                product("K", "ap-south-1", "ap-south-1-KMS-Keys", "Keys", "1.0000000000"),
+                product("R", "ap-south-1", "ap-south-1-KMS-Requests", "Requests", "0.000003")));
+        assertThat(s.status()).isEqualTo(CatalogPrice.Status.FOUND);
+        assertThat(s.sku()).isEqualTo("K");
+    }
+
+    @Test
+    @DisplayName("Singapore's secret is APS1-AWSSecretsManager-Secret, singular; the family and group still name it")
+    void singaporeSecretUsageType() {
+        String group = ",\"group\":\"AWSSecretsManager-Secret\"";
+        PriceSelector.Selection s = PriceSelector.select(AwsPriceQueries.secretsManagerSecret("ap-southeast-1"),
+                List.of(product("S", "ap-southeast-1", "APS1-AWSSecretsManager-Secret", "Secrets", "0.4", null, group),
+                        product("X", "ap-southeast-1", "APS3-AWSSecretsManager-Secrets", "Secrets", "0.5", null, group)));
+        assertThat(s.status()).isEqualTo(CatalogPrice.Status.FOUND);
+        assertThat(s.sku()).isEqualTo("S");
+        assertThat(s.tiers().get(0).usd()).isEqualByComparingTo("0.4");
+    }
 }
