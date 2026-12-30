@@ -58,7 +58,7 @@ class PredefinedAlertSettingsServiceTest {
     @Test
     void everyPredefinedAlertIsListedWithItsDefaults() {
         List<XpPredefinedAlert> all = service.list(user, List.of(7L));
-        assertEquals(20, all.size());
+        assertEquals(25, all.size());
         XpPredefinedAlert cpu = one(PredefinedAlertCatalog.CPU_USAGE);
         assertTrue(cpu.enabled());
         assertTrue(cpu.email());
@@ -73,6 +73,11 @@ class PredefinedAlertSettingsServiceTest {
         assertEquals(90.0, heap.threshold());
         assertEquals("%", heap.unit());
         assertEquals(20.0, one(PredefinedAlertCatalog.JVM_GC).threshold());
+        XpPredefinedAlert swap = one(PredefinedAlertCatalog.SWAP_USAGE);
+        assertFalse(swap.enabled(), "the swap, container-limit and CloudWatch alarm alerts start off");
+        assertEquals(20.0, swap.threshold());
+        assertFalse(one(PredefinedAlertCatalog.CLOUDWATCH_ALARM).enabled());
+        assertNull(one(PredefinedAlertCatalog.CLOUDWATCH_ALARM).threshold());
     }
 
     @Test
