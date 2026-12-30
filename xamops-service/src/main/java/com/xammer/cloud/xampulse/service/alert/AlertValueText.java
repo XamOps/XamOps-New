@@ -149,6 +149,9 @@ public final class AlertValueText {
         if (m.equals("system.filesystem.utilization")) {
             return "Disk" + v + " " + (word != null ? word : "full");
         }
+        if (m.equals("system.paging.utilization")) {
+            return "Swap" + v + " " + (word != null ? word : "used");
+        }
         return (m.isEmpty() ? "Value" : m) + v + (word != null ? " " + word : "");
     }
 

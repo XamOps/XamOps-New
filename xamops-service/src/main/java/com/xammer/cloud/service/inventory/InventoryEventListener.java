@@ -85,6 +85,17 @@ public class InventoryEventListener {
     private final SecurityFindingIngestService securityIngest;
     private final DashboardDataService dashboardDataService;
 
+    /**
+     * XamPulse's CloudWatch alarm intake, looked up when an alarm change arrives (it sits on XamPulse's alerting beans);
+     * absent when XamPulse is off, and then alarm changes are only acknowledged.
+     */
+    private org.springframework.beans.factory.ObjectProvider<com.xammer.cloud.xampulse.service.alert.CloudWatchAlarmIngestService> cloudWatchAlarms;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setCloudWatchAlarms(org.springframework.beans.factory.ObjectProvider<com.xammer.cloud.xampulse.service.alert.CloudWatchAlarmIngestService> cloudWatchAlarms) {
+        this.cloudWatchAlarms = cloudWatchAlarms;
+    }
+
     @Value("${xamops.inventory.events.enabled:false}")
     private boolean enabled;
 
@@ -375,6 +386,18 @@ public class InventoryEventListener {
         // Tracked so the product can tell an account whose stack predates the exposure
         // detectors from one where nothing dangerous has happened. Both produce no findings.
         int schemaVersion = root.path("schemaVersion").asInt(0);
+
+        // A CloudWatch alarm changing state is not a resource change: XamPulse turns it into an incident when the
+        // account switched that on, and the inventory is left alone (nothing to upsert, no cache to evict).
+        if (com.xammer.cloud.xampulse.service.alert.CloudWatchAlarmIngestService.isAlarmEvent(source,
+                root.path("detailType").asText(""))) {
+            var alarms = cloudWatchAlarms == null ? null : cloudWatchAlarms.getIfAvailable();
+            if (alarms != null) {
+                alarms.ingest(account, root);
+            }
+            ingestService.markEventReceived(account, schemaVersion);
+            return null;
+        }
 
         // Recorded here, ahead of every branch below. An IAM event exits this method by at least
         // two different routes — the exposure detectors return through the no-ARN branch, a

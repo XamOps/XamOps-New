@@ -35,6 +35,13 @@ public class PredefinedAlertCatalog {
     // Java runtime, from each JVM's own performance counters (agents with the JVM reader): judged per JVM, not per host.
     public static final String JVM_HEAP = "jvm_heap";
     public static final String JVM_GC = "jvm_gc";
+    // Memory pushed to swap and containers held at their own limits, from data the agent already sends.
+    public static final String SWAP_USAGE = "swap_usage";
+    public static final String SWAP_IN = "swap_in";
+    public static final String CONTAINER_MEMORY_LIMIT = "container_memory_limit";
+    public static final String CONTAINER_CPU_LIMIT = "container_cpu_limit";
+    // The account's own CloudWatch alarms entering ALARM, forwarded by its account stack (CloudWatchAlarmIngestService).
+    public static final String CLOUDWATCH_ALARM = "cloudwatch_alarm";
     // The application on a host that is still up: a port or service gone (HostAppSignals), and service request and
     // log jumps from their own last 24 hours. Kept apart from DEFINITIONS so the infrastructure catalog is unchanged.
     public static final String PORT_STOPPED = "port_stopped";
@@ -83,7 +90,15 @@ public class PredefinedAlertCatalog {
             new Definition(EC2_EVENT, "Spot interruption or scheduled maintenance", "HIGH", null, true),
             new Definition(LOAD_PER_CORE, "Load above core count", "MEDIUM", null, false),
             new Definition(JVM_HEAP, "Java heap nearly full", "HIGH", null, false),
-            new Definition(JVM_GC, "Java stuck in garbage collection", "HIGH", null, false));
+            new Definition(JVM_GC, "Java stuck in garbage collection", "HIGH", null, false),
+            // hostmetrics paging utilization, state "used": the share of swap space in use, on hosts that have swap.
+            new Definition(SWAP_USAGE, "High swap usage", "MEDIUM", new XpCondition("METRIC_THRESHOLD", "system.paging.utilization",
+                    List.of(new XpMetricFilter("state", "=", "used")), null, "max", "5m", ">", 0.20, "0m", "KEEP", null), false),
+            new Definition(SWAP_IN, "Memory read back from swap", "HIGH", null, false),
+            new Definition(CONTAINER_MEMORY_LIMIT, "Container near its memory limit", "HIGH", null, false),
+            new Definition(CONTAINER_CPU_LIMIT, "Container held back by its CPU limit", "MEDIUM", null, false),
+            // Read by nothing each minute: CloudWatchAlarmIngestService opens it when an alarm's state change arrives.
+            new Definition(CLOUDWATCH_ALARM, "CloudWatch alarm", "MEDIUM", null, true));
 
     /**
      * The application alerts. Port stopped and service down wait 5 minutes inside their detector, so they open an
@@ -103,7 +118,7 @@ public class PredefinedAlertCatalog {
     private static final List<Definition> EVERY = java.util.stream.Stream.concat(ALL.stream(), SECURITY.stream()).toList();
     /** Alerts that are off until an account switches them on; every other one runs by default. */
     public static final java.util.Set<String> DEFAULT_OFF = java.util.Set.of(APM_ERROR_SPIKE, APM_LATENCY_SPIKE,
-            APM_TRAFFIC_STOPPED, LOG_ERROR_BURST);
+            APM_TRAFFIC_STOPPED, LOG_ERROR_BURST, SWAP_USAGE, SWAP_IN, CONTAINER_MEMORY_LIMIT, CONTAINER_CPU_LIMIT, CLOUDWATCH_ALARM);
     public static boolean defaultEnabled(String key) {
         return !DEFAULT_OFF.contains(key);
     }
@@ -172,7 +187,11 @@ public class PredefinedAlertCatalog {
             java.util.Map.entry(FILE_HANDLES, new Threshold("%", 90, 50, 99)),
             java.util.Map.entry(LOAD_PER_CORE, new Threshold("x cores", 1.5, 1, 10)),
             java.util.Map.entry(JVM_HEAP, new Threshold("%", 90, 50, 99)),
-            java.util.Map.entry(JVM_GC, new Threshold("%", 20, 5, 90)));
+            java.util.Map.entry(JVM_GC, new Threshold("%", 20, 5, 90)),
+            java.util.Map.entry(SWAP_USAGE, new Threshold("%", 20, 5, 90)),
+            java.util.Map.entry(SWAP_IN, new Threshold("MB/s", 1, 0.1, 100)),
+            java.util.Map.entry(CONTAINER_MEMORY_LIMIT, new Threshold("%", 90, 50, 99)),
+            java.util.Map.entry(CONTAINER_CPU_LIMIT, new Threshold("%", 25, 5, 90)));
 
     public java.util.Optional<Threshold> threshold(String key) {
         return java.util.Optional.ofNullable(THRESHOLDS.get(key));
@@ -188,7 +207,7 @@ public class PredefinedAlertCatalog {
         return switch (definition.key()) {
             // CPU busy is read as idle (BaselineSignal.CPU): busy above 90% is idle below 0.10.
             case CPU_USAGE -> withValue(c, round4(1.0 - value / 100.0));
-            case MEMORY_USAGE, DISK_PRESSURE, CPU_STEAL, IO_WAIT -> withValue(c, round4(value / 100.0));
+            case MEMORY_USAGE, DISK_PRESSURE, CPU_STEAL, IO_WAIT, SWAP_USAGE -> withValue(c, round4(value / 100.0));
             case DISK_FORECAST, MEMORY_FORECAST -> new XpCondition(c.type(), c.metric(), c.filters(), c.query(), c.agg(), c.window(), c.op(), c.value(),
                     c.forDuration(), c.noData(), (int) Math.round(value));
             case HOST_UNREACHABLE -> new XpCondition(c.type(), c.metric(), c.filters(), c.query(), c.agg(), Math.round(value) + "m", c.op(), c.value(),
@@ -235,6 +254,16 @@ public class PredefinedAlertCatalog {
                     + " and 100 ms or more above it (at least 20 requests)";
             case APM_TRAFFIC_STOPPED -> "A service that gets requests nearly every minute receives none for 10 minutes while its servers still report";
             case LOG_ERROR_BURST -> "50 or more error lines in 10 minutes (5 times the usual rate) or a new error message seen 5 times in 10 minutes";
+            case SWAP_USAGE -> "Swap space more than " + v + "% in use (highest in 5 minutes); memory pushed to disk makes every"
+                    + " process that needs it back wait, and Java garbage collection slows from milliseconds to seconds";
+            case SWAP_IN -> "Memory read back from swap at " + v + " MB/s or more on average for 10 minutes (the server is short"
+                    + " of memory now, not only once)";
+            case CONTAINER_MEMORY_LIMIT -> "A container's memory never below " + v + "% of its own limit for 5 minutes (the kernel"
+                    + " kills its processes when it reaches the limit); containers without a limit are left out";
+            case CONTAINER_CPU_LIMIT -> "A container held back by its CPU limit in " + v + "% or more of its scheduling periods over"
+                    + " 10 minutes (its requests wait even when the server has idle CPU)";
+            case CLOUDWATCH_ALARM -> "One of your CloudWatch alarms enters ALARM; it recovers when the alarm returns to OK."
+                    + " Needs the XamOps account stack updated, so it forwards alarm changes";
             case CRYPTO_MINING -> "A process on the miner list using 80% of a CPU core or more for 13 of 15 minutes, or a process using that much"
                     + " CPU while the server connects to a mining pool port or looked up a mining pool, for 10 of 15 minutes";
             default -> definition.title();

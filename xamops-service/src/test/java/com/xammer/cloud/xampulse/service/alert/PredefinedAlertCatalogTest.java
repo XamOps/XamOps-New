@@ -17,10 +17,11 @@ class PredefinedAlertCatalogTest {
         assertEquals(Set.of("cpu_usage", "cpu_spike", "memory_usage", "memory_spike", "disk_pressure",
                         "disk_forecast", "host_unreachable", "container_down", "container_restarting",
                         "cpu_steal", "io_wait", "memory_forecast", "network_allowance", "conntrack_full", "resource_pressure",
-                        "file_handles", "ec2_event", "load_per_core", "jvm_heap", "jvm_gc"),
+                        "file_handles", "ec2_event", "load_per_core", "jvm_heap", "jvm_gc", "swap_usage", "swap_in",
+                        "container_memory_limit", "container_cpu_limit", "cloudwatch_alarm"),
                 catalog.definitions().stream().map(PredefinedAlertCatalog.Definition::key).collect(Collectors.toSet()));
-        assertEquals(20, catalog.definitions().size());
-        assertEquals(10, catalog.metricDefinitions().size(), "the others are read by PredefinedHostSignals or from container facts");
+        assertEquals(25, catalog.definitions().size());
+        assertEquals(11, catalog.metricDefinitions().size(), "the others are read by PredefinedHostSignals or from container facts");
     }
 
     @Test
@@ -31,7 +32,7 @@ class PredefinedAlertCatalogTest {
                 || "LOG_COUNT".equals(d.condition().type())));
         assertTrue(catalog.metricDefinitions().stream().map(d -> d.condition().metric()).filter(java.util.Objects::nonNull)
                 .allMatch(m -> List.of("system.cpu.utilization", "system.memory.utilization",
-                        "system.filesystem.utilization").contains(m)), "load, error and arbitrary application metrics stay excluded");
+                        "system.filesystem.utilization", "system.paging.utilization").contains(m)), "load, error and arbitrary application metrics stay excluded");
         assertTrue(catalog.definitions().stream().noneMatch(d -> d.key().toLowerCase().matches(".*(error|exception|log|oom|throttl).*")));
     }
 

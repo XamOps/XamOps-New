@@ -17,19 +17,20 @@ class CryptoMiningCatalogTest {
         assertTrue(PredefinedAlertCatalog.defaultEnabled("crypto_mining"));
         assertTrue(catalog.threshold("crypto_mining").isEmpty(), "no editable threshold");
         assertEquals(List.of(d), catalog.securityDefinitions());
-        assertEquals(27, catalog.everyDefinition().size());
-        assertEquals(d, catalog.everyDefinition().get(26));
+        assertEquals(32, catalog.everyDefinition().size());
+        assertEquals(d, catalog.everyDefinition().get(31));
         assertTrue(catalog.description(d, null).startsWith("A process on the miner list using 80% of a CPU core or more for 13 of 15 minutes"));
         assertTrue(catalog.description(d, null).endsWith("for 10 of 15 minutes; opens an incident at once."));
     }
     @Test
     void theExistingListsAreUnchanged() {
-        assertEquals(20, catalog.definitions().size());
-        assertEquals(10, catalog.metricDefinitions().size());
-        assertEquals(26, catalog.allDefinitions().size());
+        assertEquals(25, catalog.definitions().size());
+        assertEquals(11, catalog.metricDefinitions().size());
+        assertEquals(31, catalog.allDefinitions().size());
         assertEquals(6, catalog.applicationDefinitions().size());
         assertTrue(catalog.allDefinitions().stream().noneMatch(x -> x.key().equals("crypto_mining")));
-        assertEquals(java.util.Set.of("apm_error_spike", "apm_latency_spike", "apm_traffic_stopped", "log_error_burst"), PredefinedAlertCatalog.DEFAULT_OFF);
+        assertEquals(java.util.Set.of("apm_error_spike", "apm_latency_spike", "apm_traffic_stopped", "log_error_burst",
+                "swap_usage", "swap_in", "container_memory_limit", "container_cpu_limit", "cloudwatch_alarm"), PredefinedAlertCatalog.DEFAULT_OFF);
     }
     @Test
     void minerNamesMatchTheListAndItsVersionedForms() {

@@ -394,6 +394,49 @@ public class IncidentService {
         return i;
     }
 
+    /**
+     * A CloudWatch alarm entering ALARM: joins the open PREDEFINED incident that already holds this alarm, else opens or
+     * joins as {@link #openOrJoinPredefined} does (an alarm on one instance joins that host's recent incident).
+     */
+    @Transactional
+    public XpIncident openOrJoinCloudWatch(Long accountId, String severity, String title, String conditionKey,
+                                           String resourceKey, String instanceId, String text, Instant now) {
+        XpIncident holding = incidents.findByCloudAccountIdAndOriginAndStateIn(accountId, "PREDEFINED", OPEN_STATES).stream()
+                .filter(i -> accountId.equals(i.getCloudAccountId()))
+                .filter(i -> {
+                    Summary s = summary(i);
+                    return s.conditionKeys.contains(conditionKey) && s.resourceKeys.contains(resourceKey);
+                })
+                .min(java.util.Comparator.comparing(XpIncident::getId))
+                .orElse(null);
+        if (holding == null) {
+            return openOrJoinPredefined(accountId, severity, clip(title, TITLE_MAX), conditionKey, resourceKey, instanceId, text, now);
+        }
+        if (rank(severity) > rank(holding.getSeverity())) {
+            holding.setSeverity(severity);
+        }
+        addEvent(holding.getId(), "FIRING", text);
+        return incidents.save(holding);
+    }
+
+    /**
+     * A note on an unresolved PREDEFINED incident of this account (a CloudWatch alarm without data); changes nothing
+     * else and counts as neither a firing nor a recovery. False when the incident is not this account's or is resolved.
+     */
+    @Transactional
+    public boolean recordNote(Long accountId, Long incidentId, String text) {
+        if (accountId == null || incidentId == null || text == null) {
+            return false;
+        }
+        XpIncident i = incidents.findByIdAndCloudAccountIdIn(incidentId, List.of(accountId)).orElse(null);
+        if (i == null || !accountId.equals(i.getCloudAccountId()) || !"PREDEFINED".equals(i.getOrigin())
+                || !OPEN_STATES.contains(i.getState())) {
+            return false;
+        }
+        addEvent(i.getId(), "CONTEXT", text);
+        return true;
+    }
+
     /** What {@link #openOrJoinSecurity} did with a finding. */
     public record SecurityJoin(XpIncident incident, String outcome) {
         public static final String OPENED = "OPENED";

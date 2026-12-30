@@ -43,6 +43,18 @@ public class PredefinedHostSignals {
     static final Duration SUSTAINED = Duration.ofMinutes(10);
     static final Duration LATEST = Duration.ofMinutes(15);
     static final List<String> ALLOWANCES = List.of("bw_in", "bw_out", "pps", "conntrack", "linklocal");
+    /**
+     * Memory read back from swap, in bytes per second: the collector sends the kernel's swap-in pages (pswpin) as bytes
+     * under type=major (HostQueryService reads the same series for the host page). type=minor is file I/O, not swap.
+     */
+    static final MetricSpec SWAP_IN_SPEC = new MetricSpec("system.paging.operations", "rate", List.of(),
+            List.of(new MetricSpec.LabelFilter("direction", "=", "page_in"), new MetricSpec.LabelFilter("type", "=", "major")));
+    static final double MB = 1024.0 * 1024.0;
+    /** Share of the host's memory at or above which a container's reported limit means "no limit" (HostMemory's cutoff). */
+    static final double NO_LIMIT_SHARE = 0.97;
+    /** Scheduling periods a container needs in the window before its throttling is judged (Throttle Radar's minimum). */
+    static final double MIN_PERIODS = 100;
+    static final String CONTAINER = "container.name";
     /** Minutes of data a JVM needs in the window before it is judged: one that just started is not "stuck". */
     static final int JVM_MIN_MINUTES = 4;
 
@@ -74,6 +86,12 @@ public class PredefinedHostSignals {
                         latest(accountId, now, List.of("xp.cpu.core.utilization")), threshold.apply(PredefinedAlertCatalog.LOAD_PER_CORE)));
         run(out, readKeys, accountId, PredefinedAlertCatalog.JVM_HEAP, on, () -> jvmHeap(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_HEAP)));
         run(out, readKeys, accountId, PredefinedAlertCatalog.JVM_GC, on, () -> jvmGc(accountId, now, threshold.apply(PredefinedAlertCatalog.JVM_GC)));
+        run(out, readKeys, accountId, PredefinedAlertCatalog.SWAP_IN, on, () -> swapIn(rate(accountId, now, SUSTAINED, SWAP_IN_SPEC),
+                threshold.apply(PredefinedAlertCatalog.SWAP_IN)));
+        run(out, readKeys, accountId, PredefinedAlertCatalog.CONTAINER_MEMORY_LIMIT, on,
+                () -> containerMemory(accountId, now, threshold.apply(PredefinedAlertCatalog.CONTAINER_MEMORY_LIMIT)));
+        run(out, readKeys, accountId, PredefinedAlertCatalog.CONTAINER_CPU_LIMIT, on,
+                () -> containerCpu(accountId, now, threshold.apply(PredefinedAlertCatalog.CONTAINER_CPU_LIMIT)));
         boolean conntrack = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.CONNTRACK_FULL));
         boolean files = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.FILE_HANDLES));
         boolean ec2 = Boolean.TRUE.equals(on.apply(PredefinedAlertCatalog.EC2_EVENT));
@@ -301,6 +319,128 @@ public class PredefinedHostSignals {
         byHost.forEach((host, jvms) -> out.add(new Hit(PredefinedAlertCatalog.JVM_GC, host,
                 "Java spent the last 5 minutes collecting garbage: " + String.join("; ", jvms)
                         + ". Requests stall while it collects; this usually comes just before OutOfMemoryError.")));
+        return out;
+    }
+
+    /** Hosts reading memory back from swap at the limit (MB/s) or faster on average over the last 10 minutes. */
+    static List<Hit> swapIn(Map<String, Double> bytesPerSecByHost, double mbPerSecLimit) {
+        List<Hit> out = new ArrayList<>();
+        new TreeMap<>(bytesPerSecByHost).forEach((host, bps) -> {
+            if (bps == null || !Double.isFinite(bps) || bps / MB < mbPerSecLimit) {
+                return;
+            }
+            out.add(new Hit(PredefinedAlertCatalog.SWAP_IN, host, String.format(Locale.ROOT,
+                    "Memory read back from swap at %.1f MB/s on average for 10 minutes (threshold %s MB/s). The server is short of"
+                            + " memory now: processes stall while their pages come back from disk, and Java garbage collection slows"
+                            + " from milliseconds to seconds. Find the biggest memory user (Containers or the host's Memory tab), then"
+                            + " lower its memory limit or heap, or move to an instance with more memory.", bps / MB, fmt(mbPerSecLimit))));
+        });
+        return out;
+    }
+
+    /**
+     * Containers whose memory never went below the limit's share of their own limit over the last 5 minutes. A container
+     * with no limit is left out: Docker then reports the whole host's memory as its limit.
+     */
+    List<Hit> containerMemory(Long accountId, Instant now, double pctLimit) {
+        QueryScope scope = QueryScope.of(List.of(accountId), now.minus(SHORT), now);
+        return containerMemory(executor.query(builder.labelWindowAgg(scope, "container.memory.usage.total", "min", CONTAINER)),
+                latest(accountId, now, List.of("container.memory.usage.limit", "system.memory.usage", "system.memory.utilization")),
+                pctLimit);
+    }
+
+    static List<Hit> containerMemory(List<Map<String, Object>> floors, List<Map<String, Object>> latestRows, double pctLimit) {
+        Map<String, Double> limit = new HashMap<>();
+        Map<String, Double> hostUsed = new HashMap<>();
+        Map<String, Double> hostShare = new HashMap<>();
+        for (Map<String, Object> r : latestRows) {
+            String host = Rows.s(r, "instance_id");
+            Double v = Rows.dOrNull(r, "v");
+            if (v == null || !Double.isFinite(v)) {
+                continue;
+            }
+            Map<String, String> l = labels(Rows.s(r, "labels_key"));
+            switch (Rows.s(r, "metric")) {
+                case "container.memory.usage.limit" -> {
+                    String name = l.get(CONTAINER);
+                    if (name != null && !name.isEmpty()) {
+                        limit.put(host + "\u0000" + name, v);
+                    }
+                }
+                case "system.memory.usage" -> {
+                    if ("used".equals(l.get("state"))) {
+                        hostUsed.put(host, v);
+                    }
+                }
+                case "system.memory.utilization" -> {
+                    if ("used".equals(l.get("state"))) {
+                        hostShare.put(host, v);
+                    }
+                }
+                default -> { }
+            }
+        }
+        Map<String, List<String>> byHost = new TreeMap<>();
+        for (Map<String, Object> r : floors) {
+            String host = Rows.s(r, "g0");
+            String name = Rows.s(r, "g1");
+            Double floor = Rows.dOrNull(r, "v");
+            Double lim = limit.get(host + "\u0000" + name);
+            Double used = hostUsed.get(host);
+            Double share = hostShare.get(host);
+            if (name.isEmpty() || floor == null || !Double.isFinite(floor) || lim == null || lim <= 0
+                    || Rows.l(r, "minutes") < JVM_MIN_MINUTES || used == null || share == null || share <= 0.001) {
+                continue; // without the host's total memory a missing limit cannot be told from a real one
+            }
+            if (lim >= used / share * NO_LIMIT_SHARE || floor / lim * 100 < pctLimit) {
+                continue;
+            }
+            byHost.computeIfAbsent(host, k -> new ArrayList<>()).add(name + " never below " + pct(floor / lim) + " of its "
+                    + bytes(lim) + " limit");
+        }
+        List<Hit> out = new ArrayList<>();
+        byHost.forEach((host, list) -> out.add(new Hit(PredefinedAlertCatalog.CONTAINER_MEMORY_LIMIT, host,
+                "Containers near their memory limit for 5 minutes: " + String.join("; ", list)
+                        + ". The kernel kills a container's processes when it reaches its limit (out of memory): raise its memory"
+                        + " limit, or find what holds the memory.")));
+        return out;
+    }
+
+    /** Containers held back by their CPU limit in at least the limit's share of their scheduling periods over 10 minutes. */
+    List<Hit> containerCpu(Long accountId, Instant now, double pctLimit) {
+        QueryScope scope = QueryScope.of(List.of(accountId), now.minus(SUSTAINED), now);
+        return containerCpu(executor.query(builder.counterIncreaseByLabel(scope, "container.cpu.throttling_data.periods", CONTAINER)),
+                executor.query(builder.counterIncreaseByLabel(scope, "container.cpu.throttling_data.throttled_periods", CONTAINER)),
+                pctLimit);
+    }
+
+    static List<Hit> containerCpu(List<Map<String, Object>> periodRows, List<Map<String, Object>> throttledRows, double pctLimit) {
+        Map<String, Double> throttled = new HashMap<>();
+        for (Map<String, Object> r : throttledRows) {
+            Double inc = Rows.dOrNull(r, "inc");
+            if (inc != null && Double.isFinite(inc)) {
+                throttled.put(Rows.s(r, "g0") + "\u0000" + Rows.s(r, "g1"), inc);
+            }
+        }
+        Map<String, List<String>> byHost = new TreeMap<>();
+        for (Map<String, Object> r : periodRows) {
+            String host = Rows.s(r, "g0");
+            String name = Rows.s(r, "g1");
+            Double periods = Rows.dOrNull(r, "inc");
+            Double held = throttled.get(host + "\u0000" + name);
+            if (name.isEmpty() || periods == null || !Double.isFinite(periods) || periods < MIN_PERIODS || held == null) {
+                continue; // a container with no CPU limit has no scheduling periods
+            }
+            double share = Math.min(1.0, held / periods);
+            if (share * 100 >= pctLimit) {
+                byHost.computeIfAbsent(host, k -> new ArrayList<>()).add(name + " in " + pct(share) + " of its periods");
+            }
+        }
+        List<Hit> out = new ArrayList<>();
+        byHost.forEach((host, list) -> out.add(new Hit(PredefinedAlertCatalog.CONTAINER_CPU_LIMIT, host,
+                "Containers held back by their CPU limit in the last 10 minutes: " + String.join("; ", list)
+                        + ". Their requests wait for CPU even when the server has idle CPU, and the host's CPU chart does not show it:"
+                        + " raise the container's CPU limit (--cpus), or reduce its CPU use.")));
         return out;
     }
 
