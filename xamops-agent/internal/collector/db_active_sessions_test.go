@@ -17,10 +17,60 @@ func TestObfuscateSQLRemovesLiterals(t *testing.T) {
 		{"postgres", "SELECT /* card 4111 */ col1, t2.c3 FROM t2", "SELECT col1, t2.c3 FROM t2"},
 		{"postgres", "UPDATE t SET n = n-1 WHERE id = 0x1F", "UPDATE t SET n = n-? WHERE id = ?"},
 		{"mysql", `SELECT * FROM t WHERE name = "bob" AND age > 30`, "SELECT * FROM t WHERE name = ? AND age > ?"},
+		// PostgreSQL: a backslash is an ordinary character outside E'...' strings.
+		{"postgres", `SELECT * FROM files WHERE dir = 'C:\' AND owner = 'alice@corp.com'`, "SELECT * FROM files WHERE dir = ? AND owner = ?"},
+		{"postgres", `SELECT 'a\b', e'x\'y' FROM t`, "SELECT ?, ? FROM t"},
+		// PostgreSQL block comments nest; # is an operator there.
+		{"postgres", "SELECT /* a /* nested */ card 4111 */ 1", "SELECT ?"},
+		{"postgres", "SELECT 5 # 3", "SELECT ? # ?"},
+		// MySQL: # and "-- " start line comments, "--" without a space is two minus signs,
+		// block comments end at the first */, backslashes escape, backticks quote identifiers.
+		{"mysql", "SELECT * FROM t WHERE token = 'abc' # jane@x.com\n AND id = 5", "SELECT * FROM t WHERE token = ? AND id = ?"},
+		{"mysql", "SELECT 1 -- note\nFROM t", "SELECT ? FROM t"},
+		{"mysql", "SELECT a--1 FROM t", "SELECT a-? FROM t"},
+		{"mysql", "SELECT /* a /* b */ 1", "SELECT ?"},
+		{"mysql", `SELECT 'it\'s', "a\"b"`, "SELECT ?, ?"},
+		{"mysql", "SELECT `it's` FROM t WHERE email = 'a@b.com'", "SELECT `it's` FROM t WHERE email = ?"},
 	}
 	for _, c := range cases {
 		if got := obfuscateSQL(c.in, c.engine); got != c.want {
 			t.Errorf("obfuscateSQL(%q, %s)\n got %q\nwant %q", c.in, c.engine, got, c.want)
+		}
+	}
+}
+
+// Every value below is lowercase and every keyword uppercase, so any lowercase fragment of a value
+// that survives is a leak. Each statement is built to shift the quote boundaries if a string or
+// comment is read differently from the engine's own lexer.
+func TestObfuscateSQLNeverKeepsValues(t *testing.T) {
+	cases := []struct {
+		engine, in string
+		values     []string
+	}{
+		{"postgres", `SELECT * FROM files WHERE dir = 'C:\' AND owner = 'secret@corp.com'`, []string{"secret", "corp"}},
+		{"postgres", `UPDATE users SET note = 'ends with \' WHERE email = 'bob@x.io' AND ssn = 'nine'`, []string{"ends", "bob", "nine"}},
+		{"postgres", "SELECT /* a /* nested */ card secret */ 1", []string{"card", "secret"}},
+		{"postgres", `SELECT E'it\'s hidden', 'plain \ hidden', 'x'`, []string{"hidden"}},
+		{"postgres", "SELECT $q$ secret $q$, $$secret$$, $body$it's$body$ FROM t WHERE a = 'z'", []string{"secret", "it's"}},
+		{"postgres", "SELECT 'two\nlines' FROM t WHERE b = 'quiet'", []string{"two", "lines", "quiet"}},
+		{"postgres", `SELECT U&'d\0061ta' UESCAPE '!', B'1010', X'1f', N'name'`, []string{"d\\0061ta", "name", "1f"}},
+		{"postgres", "SELECT x FROM t WHERE y = 'secret' -- user secret\nAND z = 1", []string{"secret", "user"}},
+		{"mysql", "SELECT * FROM t WHERE token = 'secret' # user jane@x.com\n AND id = 5", []string{"secret", "user", "jane"}},
+		{"mysql", `SELECT 'it\'s secret', "say \"secret\""`, []string{"secret", "say"}},
+		{"mysql", "SELECT `it's` FROM t WHERE email = 'secret@corp.com'", []string{"secret", "corp"}},
+		{"mysql", "SELECT a--1, 'alpha\nomega' FROM t", []string{"alpha", "omega"}},
+		{"mysql", "SELECT 1 -- secret\n, 'secret'", []string{"secret"}},
+		{"mysql", "SELECT /*!40101 secret */ 'secret', _utf8mb4'secret', N'secret'", []string{"secret"}},
+	}
+	for _, c := range cases {
+		got := obfuscateSQL(c.in, c.engine)
+		for _, v := range c.values {
+			if strings.Contains(got, v) {
+				t.Errorf("obfuscateSQL(%q, %s) kept %q:\n got %q", c.in, c.engine, v, got)
+			}
+		}
+		if strings.Contains(got, "@") {
+			t.Errorf("obfuscateSQL(%q, %s) kept an address: %q", c.in, c.engine, got)
 		}
 	}
 }

@@ -501,35 +501,64 @@ var spaceRe = regexp.MustCompile(`\s+`)
 
 // obfuscateSQL replaces literals (strings, numbers, dollar-quoted bodies) with ? and drops
 // comments, so a sample shows the statement's shape and never the application's values.
-// Parameter markers ($1, ?) and identifiers are kept. In MySQL double quotes are strings by
-// default; in PostgreSQL they quote identifiers.
+// Parameter markers ($1, ?) and identifiers are kept.
+//
+// It reads quotes and comments the way each engine's own lexer does with default settings. Reading
+// one boundary differently shifts every later quote, which puts literal text outside a string
+// where it would be kept:
+//   - PostgreSQL: a backslash escapes only inside E'...' strings (standard_conforming_strings has
+//     been on by default since 9.1), block comments nest, # is an operator, and double quotes
+//     quote identifiers.
+//   - MySQL: a backslash escapes in every string (no NO_BACKSLASH_ESCAPES), double quotes are
+//     strings (no ANSI_QUOTES), backticks quote identifiers, # and "-- " start line comments, and
+//     block comments do not nest.
 func obfuscateSQL(sqlText, engine string) string {
 	r := []rune(sqlText)
 	var b strings.Builder
 	b.Grow(len(sqlText))
 	n := len(r)
+	pg, my := engine == "postgres", engine == "mysql"
 	isIdent := func(c rune) bool { return c == '_' || c == '$' || unicode.IsLetter(c) || unicode.IsDigit(c) }
 	prevIdent := func(i int) bool { return i > 0 && isIdent(r[i-1]) }
 	for i := 0; i < n; {
 		c := r[i]
 		switch {
-		case c == '-' && i+1 < n && r[i+1] == '-':
+		case c == '-' && i+1 < n && r[i+1] == '-' && (!my || i+2 >= n || r[i+2] <= ' '):
+			// Line comment. In MySQL "--" starts one only when a space or control character
+			// follows; otherwise it is two minus signs.
+			for i < n && r[i] != '\n' {
+				i++
+			}
+			b.WriteRune(' ')
+		case c == '#' && my:
+			// MySQL line comment. In PostgreSQL # is bitwise XOR and is kept.
 			for i < n && r[i] != '\n' {
 				i++
 			}
 			b.WriteRune(' ')
 		case c == '/' && i+1 < n && r[i+1] == '*':
+			// Block comment. PostgreSQL nests them; MySQL ends at the first */.
+			depth := 1
 			i += 2
-			for i < n && !(r[i] == '*' && i+1 < n && r[i+1] == '/') {
-				i++
+			for i < n && depth > 0 {
+				switch {
+				case r[i] == '*' && i+1 < n && r[i+1] == '/':
+					depth--
+					i += 2
+				case pg && r[i] == '/' && i+1 < n && r[i+1] == '*':
+					depth++
+					i += 2
+				default:
+					i++
+				}
 			}
-			i += 2
 			b.WriteRune(' ')
-		case c == '\'' || (c == '"' && engine == "mysql"):
+		case c == '\'' || (c == '"' && my):
 			q := c
+			escapes := my || (pg && c == '\'' && ePrefixed(b.String()))
 			i++
 			for i < n {
-				if r[i] == '\\' && i+1 < n {
+				if escapes && r[i] == '\\' && i+1 < n {
 					i += 2
 					continue
 				}
@@ -550,6 +579,18 @@ func obfuscateSQL(sqlText, engine string) string {
 				b.WriteString(s[:l-1])
 			}
 			b.WriteRune('?')
+		case c == '`' && my:
+			// MySQL quoted identifier: kept whole, so a quote inside it cannot start a string.
+			start := i
+			i++
+			for i < n && r[i] != '`' {
+				i++
+			}
+			i++
+			if i > n {
+				i = n
+			}
+			b.WriteString(string(r[start:i]))
 		case c == '"':
 			start := i
 			i++
@@ -635,6 +676,13 @@ func obfuscateSQL(sqlText, engine string) string {
 		out = string(rr[:sampleStatementChars]) + "…"
 	}
 	return out
+}
+
+// ePrefixed reports whether the text written so far ends in a PostgreSQL E string prefix: an E or
+// e that does not end an identifier. Backslashes are escapes only in the string that follows one.
+func ePrefixed(written string) bool {
+	l := len(written)
+	return l > 0 && (written[l-1] == 'E' || written[l-1] == 'e') && (l == 1 || !isIdentByte(written[l-2]))
 }
 
 func isIdentByte(c byte) bool {
