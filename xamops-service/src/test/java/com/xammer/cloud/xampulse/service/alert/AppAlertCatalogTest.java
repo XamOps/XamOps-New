@@ -35,9 +35,9 @@ class AppAlertCatalogTest {
     }
     @Test
     void theInfrastructureCatalogIsUnchangedAndDefinitionFindsBoth() {
-        assertEquals(20, catalog.definitions().size());
-        assertEquals(10, catalog.metricDefinitions().size());
-        assertEquals(26, catalog.allDefinitions().size());
+        assertEquals(25, catalog.definitions().size());
+        assertEquals(11, catalog.metricDefinitions().size());
+        assertEquals(31, catalog.allDefinitions().size());
         assertEquals("Port stopped listening", catalog.definition("port_stopped").title());
         assertEquals("High CPU usage", catalog.definition("cpu_usage").title());
         assertTrue(catalog.threshold("port_stopped").isEmpty(), "no editable threshold");

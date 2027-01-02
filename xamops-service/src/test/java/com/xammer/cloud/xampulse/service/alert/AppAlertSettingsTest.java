@@ -59,8 +59,12 @@ class AppAlertSettingsTest {
         assertTrue(one("service_down").defaultEnabled());
         assertFalse(one("apm_error_spike").defaultEnabled());
         assertFalse(one("log_error_burst").enabled());
-        assertEquals(20, service.list(user, List.of(7L)).size(), "the built-in list is unchanged");
-        assertTrue(service.list(user, List.of(7L)).stream().allMatch(XpPredefinedAlert::defaultEnabled));
+        assertEquals(25, service.list(user, List.of(7L)).size(), "the built-in list is unchanged");
+        assertTrue(service.list(user, List.of(7L)).stream()
+                .filter(a -> !PredefinedAlertCatalog.DEFAULT_OFF.contains(a.key()))
+                .allMatch(XpPredefinedAlert::defaultEnabled));
+        assertEquals(5, service.list(user, List.of(7L)).stream().filter(a -> !a.defaultEnabled()).count(),
+                "only the swap, container-limit and CloudWatch alarm alerts start off");
     }
     @Test
     void ofGivesTheDefaultOfEachKeyWithoutARow() {

@@ -56,7 +56,7 @@ class CryptoMiningSettingsTest {
         assertTrue(a.email());
         assertFalse(a.customized());
         assertNull(a.threshold());
-        assertEquals(20, service.list(user, List.of(7L)).size(), "the built-in list is unchanged");
+        assertEquals(25, service.list(user, List.of(7L)).size(), "the built-in list is unchanged");
         assertEquals(6, service.listApplication(user, List.of(7L)).size(), "the application list is unchanged");
     }
     @Test

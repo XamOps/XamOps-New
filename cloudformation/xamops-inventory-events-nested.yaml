@@ -45,6 +45,15 @@ Parameters:
     AllowedValues: ['true', 'false']
     Description: Also forward Security Hub, GuardDuty and Config findings (free)
 
+  IncludeCloudWatchAlarms:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: >
+      Also forward CloudWatch alarm state changes (ALARM, OK, INSUFFICIENT_DATA), so XamPulse can show the
+      account's own alarms as incidents once "CloudWatch alarm" is switched on in its Rules. AWS sends these
+      events to EventBridge at no charge; one forwarder run per alarm state change.
+
   ResourceSuffix:
     Type: String
     Default: ''
@@ -426,11 +435,75 @@ Resources:
               return out
 
 
+          # Whole fields can be large (an alarm's description, a composite alarm's rule): kept to this length.
+          ALARM_TEXT_MAX = 1024
+
+
+          def clip(v, n=ALARM_TEXT_MAX):
+              return v[:n] if isinstance(v, str) else None
+
+
+          def slim_alarm(detail):
+              """What XamPulse reads from a CloudWatch alarm state change: name, state, reason, description and
+              the metrics it watches (namespace, name, dimensions). reasonData, the datapoint arrays and the
+              alarm actions are left out: they can be large and nothing reads them."""
+              state = detail.get('state') or {}
+              prev = detail.get('previousState') or {}
+              config = detail.get('configuration') or {}
+              metrics = []
+              for m in (config.get('metrics') or [])[:10]:
+                  stat = (m or {}).get('metricStat') or {}
+                  metric = stat.get('metric') or {}
+                  metrics.append({'metricStat': {
+                      'metric': {
+                          'namespace': clip(metric.get('namespace'), 256),
+                          'name': clip(metric.get('name'), 256),
+                          'dimensions': {clip(k, 256): clip(v, 256)
+                                         for k, v in list((metric.get('dimensions') or {}).items())[:10]},
+                      },
+                      'stat': clip(stat.get('stat'), 64),
+                      'period': stat.get('period'),
+                  }})
+              return {
+                  'alarmName': clip(detail.get('alarmName'), 256),
+                  'state': {'value': clip(state.get('value'), 32), 'reason': clip(state.get('reason')),
+                            'timestamp': clip(state.get('timestamp'), 64)},
+                  'previousState': {'value': clip(prev.get('value'), 32), 'timestamp': clip(prev.get('timestamp'), 64)},
+                  'configuration': {'description': clip(config.get('description')),
+                                    'alarmRule': clip(config.get('alarmRule')), 'metrics': metrics},
+              }
+
+
           def lambda_handler(event, context):
               detail = event.get('detail') or {}
               detail_type = event.get('detail-type', '')
               event_name = detail.get('eventName') or ''
               source = event.get('source', '')
+
+              # An alarm state change names no resource change: its 'state' is an object, which classify()
+              # cannot read, so it is sent on as it is with its slimmed detail.
+              if source == 'aws.cloudwatch' and detail_type == 'CloudWatch Alarm State Change':
+                  envelope = {
+                      'schemaVersion': 3,
+                      'eventId': event.get('id'),
+                      'account': ACCOUNT_ID,
+                      'region': event.get('region'),
+                      'time': event.get('time'),
+                      'source': source,
+                      'detailType': detail_type,
+                      'eventName': '',
+                      'action': 'CHANGED',
+                      'arns': [r for r in (event.get('resources') or [])
+                               if isinstance(r, str) and r.startswith('arn:')][:5],
+                      'detail': slim_alarm(detail),
+                  }
+                  sqs.send_message(
+                      QueueUrl=QUEUE_URL,
+                      MessageBody=json.dumps(envelope),
+                      MessageGroupId=f'acct-{ACCOUNT_ID}',
+                      MessageDeduplicationId=(event.get('id') or f'alarm-{event.get("time")}')[:128],
+                  )
+                  return {'statusCode': 200}
 
               # A create that returned AccessDenied changed nothing; forwarding it
               # would invent a resource that does not exist.
@@ -454,7 +527,8 @@ Resources:
                   # detectors — otherwise an out-of-date stack is indistinguishable from an
                   # account where nothing bad has happened, and the customer is told they are
                   # secure when they are simply unmonitored.
-                  'schemaVersion': 2,
+                  # 3 = this forwarder also sends CloudWatch alarm state changes (above).
+                  'schemaVersion': 3,
                   'eventId': event.get('id'),
                   'account': ACCOUNT_ID,
                   'region': event.get('region'),
@@ -656,9 +730,10 @@ Resources:
 
           # Empty for production, which owns the unsuffixed rule names.
           SUFFIX = os.environ.get('RESOURCE_SUFFIX', '')
+          ALARM_RULE = f'xamops-inventory-cwalarm{SUFFIX}'
 
 
-          def rules(include_security):
+          def rules(include_security, include_alarms=True):
               defs = [
                   (f'xamops-inventory-lifecycle{SUFFIX}', {
                       'detail-type': ['AWS API Call via CloudTrail'],
@@ -688,6 +763,13 @@ Resources:
               ]
               if include_security:
                   defs.append((f'xamops-inventory-security{SUFFIX}', {'source': SECURITY_SOURCES}))
+              # The account's own CloudWatch alarms changing state (ALARM, OK, INSUFFICIENT_DATA). Its own rule
+              # so it can be switched off alone (IncludeCloudWatchAlarms) without touching inventory or findings.
+              if include_alarms:
+                  defs.append((ALARM_RULE, {
+                      'source': ['aws.cloudwatch'],
+                      'detail-type': ['CloudWatch Alarm State Change'],
+                  }))
               return defs
 
 
@@ -698,9 +780,12 @@ Resources:
               return sorted(r['RegionName'] for r in resp['Regions'])
 
 
-          def apply_region(region, hub_arn, role_arn, include_security):
+          def apply_region(region, hub_arn, role_arn, include_security, include_alarms=True):
               events = boto3.client('events', region_name=region)
-              for name, pattern in rules(include_security):
+              if not include_alarms:
+                  # Switched off on a stack update: take away the rule an earlier run created.
+                  delete_rule(events, ALARM_RULE)
+              for name, pattern in rules(include_security, include_alarms):
                   events.put_rule(
                       Name=name,
                       Description='XamOps inventory events - forwards to hub bus',
@@ -713,18 +798,24 @@ Resources:
                   )
 
 
+          def delete_rule(events, name):
+              try:
+                  # Targets must go before the rule, or DeleteRule refuses.
+                  events.remove_targets(Rule=name, Ids=['HubTarget'])
+              except Exception:
+                  pass
+              try:
+                  events.delete_rule(Name=name)
+              except Exception:
+                  pass
+
+
           def remove_region(region, include_security):
               events = boto3.client('events', region_name=region)
-              for name, _ in rules(include_security):
-                  try:
-                      # Targets must go before the rule, or DeleteRule refuses.
-                      events.remove_targets(Rule=name, Ids=['HubTarget'])
-                  except Exception:
-                      pass
-                  try:
-                      events.delete_rule(Name=name)
-                  except Exception:
-                      pass
+              # Every rule this stack may have created, whatever the switches say now: one created while a
+              # switch was on would otherwise outlive the stack.
+              for name, _ in rules(True, True):
+                  delete_rule(events, name)
 
 
           def ensure_log_retention():
@@ -791,6 +882,7 @@ Resources:
               hub_arn = props.get('HubBusArn')
               role_arn = props.get('ForwardRoleArn')
               include_security = str(props.get('IncludeSecurityFindings', 'true')).lower() == 'true'
+              include_alarms = str(props.get('IncludeCloudWatchAlarms', 'true')).lower() == 'true'
 
               try:
                   ec2 = boto3.client('ec2')
@@ -817,7 +909,7 @@ Resources:
                   ok, failed = [], {}
                   for r in regions:
                       try:
-                          apply_region(r, hub_arn, role_arn, include_security)
+                          apply_region(r, hub_arn, role_arn, include_security, include_alarms)
                           ok.append(r)
                       except Exception as e:
                           # Recorded, not fatal. Partial coverage beats failed onboarding.
@@ -853,6 +945,7 @@ Resources:
       HubBusArn: !GetAtt InventoryHubBus.Arn
       ForwardRoleArn: !GetAtt RegionalForwardRole.Arn
       IncludeSecurityFindings: !Ref IncludeSecurityFindings
+      IncludeCloudWatchAlarms: !Ref IncludeCloudWatchAlarms
 
 Outputs:
   HubBusArn:
