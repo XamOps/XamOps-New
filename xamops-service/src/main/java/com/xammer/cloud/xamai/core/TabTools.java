@@ -71,6 +71,8 @@ import java.util.stream.Collectors;
 @Component("xamaiTabTools")
 public class TabTools {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(TabTools.class);
+
     static final int MAX_LIST = 15;
     static final int MAX_TEXT = 300;
     static final int MAX_DEPTH = 6;
@@ -178,7 +180,7 @@ public class TabTools {
                 (user, args) -> {
                     CloudAccount a = gate.owned(user, args);
                     String id = AgentToolRegistry.providerAccountId(a);
-                    YearMonth month = month(args.get("month"));
+                    YearMonth month = month(args.get("month"), XamAiTime.thisMonth(args));
                     String groupBy = "REGION".equalsIgnoreCase(str(args.get("groupBy"))) ? "REGION" : "SERVICE";
                     Map<String, Object> out = header(a, id);
                     out.put("month", month.toString());
@@ -191,7 +193,7 @@ public class TabTools {
                                 .chargesByService(id, month.toString(), false)));
                     } else {
                         requireAws(a);
-                        LocalDate end = month.equals(YearMonth.now()) ? LocalDate.now() : month.atEndOfMonth();
+                        LocalDate end = month.equals(XamAiTime.thisMonth(args)) ? XamAiTime.today(args) : month.atEndOfMonth();
                         out.put("costs", await(need(cost, "Cost").getCostBreakdown(id, groupBy, null, false,
                                 month.atDay(1).toString(), end.toString())));
                     }
@@ -421,7 +423,7 @@ public class TabTools {
                     String status = str(args.get("status"));
                     // TicketService narrows by the signed-in user's role; the client filter is a second, explicit
                     // guard so another client's ticket can never reach the model.
-                    List<Map<String, Object>> rows = service.getAllTickets().stream()
+                    List<Map<String, Object>> rows = service.getTicketsForClient(user == null ? null : user.getClientId()).stream()
                             .filter(t -> user != null && Objects.equals(t.getClientId(), user.getClientId()))
                             .filter(t -> status == null || status.isBlank() || status.trim().equalsIgnoreCase(t.getStatus()))
                             .sorted((x, y) -> y.getCreatedAt() == null || x.getCreatedAt() == null ? 0
@@ -491,41 +493,44 @@ public class TabTools {
         try {
             return body(future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
         } catch (TimeoutException e) {
-            throw new IllegalStateException("the tab's data did not load within " + TIMEOUT_SECONDS
+            throw new ToolMessageException("the tab's data did not load within " + TIMEOUT_SECONDS
                     + " seconds; it may still be building, try again shortly");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted");
+            throw new ToolMessageException("stopped before the tab's data loaded");
         } catch (ExecutionException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
-            throw new IllegalStateException("the tab's data could not be loaded: " + cause.getMessage());
+            // The cause's text can be SDK or database detail; it goes to the log, not to the model or the user.
+            log.warn("XamAI tab tool failed: {}", cause.toString());
+            throw new ToolMessageException("the tab's data could not be loaded");
         }
     }
 
     /** The body of a successful response; an error status becomes a message the model can relay. */
     static Object body(ResponseEntity<?> response) {
         if (response == null) {
-            throw new IllegalStateException("the tab returned nothing");
+            throw new ToolMessageException("the tab returned nothing");
         }
         if (!response.getStatusCode().is2xxSuccessful()) {
             Object b = response.getBody();
             String why = b instanceof Map<?, ?> m && m.get("error") != null ? String.valueOf(m.get("error"))
                     : b instanceof Map<?, ?> m2 && m2.get("message") != null ? String.valueOf(m2.get("message"))
                     : "status " + response.getStatusCode().value();
-            throw new IllegalStateException("the tab could not load this data: " + why);
+            // The page's own error text is written for the user; clipped so it cannot carry a long payload.
+            throw new ToolMessageException("the tab could not load this data: " + clip(why));
         }
         return response.getBody();
     }
 
-    private static YearMonth month(Object raw) {
+    private static YearMonth month(Object raw, YearMonth now) {
         String s = str(raw);
-        if (s == null || s.isBlank()) return YearMonth.now();
+        if (s == null || s.isBlank()) return now;
         try {
             YearMonth m = YearMonth.parse(s.trim());
-            if (m.isAfter(YearMonth.now())) throw new IllegalArgumentException("month " + s + " is in the future");
+            if (m.isAfter(now)) throw new IllegalArgumentException("month " + s + " is in the future");
             return m;
         } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("month must be YYYY-MM, e.g. " + YearMonth.now());
+            throw new IllegalArgumentException("month must be YYYY-MM, e.g. " + now);
         }
     }
 

@@ -35,6 +35,7 @@ function impacted(ids: string[]): string {
 }
 import { formatAgo, formatDateTime } from '../../utils/xampulse/format';
 import type { XpAlertRule, XpIncident } from '../../types/xampulse';
+import XamAiAskButton from '../../components/XamAI/XamAiAskButton';
 
 type Sub = 'rules' | 'incidents' | 'silences' | 'channels';
 const SUBS: [Sub, string][] = [['incidents', 'Incidents'], ['rules', 'Rules'], ['silences', 'Silences'], ['channels', 'Channels']];
@@ -97,6 +98,10 @@ export const IncidentsView: React.FC = () => {
         <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'snooze' })}>Snooze 1h</button>
         <button type="button" className="xp-btn" disabled={act.isPending || i.state === 'RESOLVED'} onClick={() => act.mutate({ id: i.id, verb: 'resolve' })}>Resolve</button>
         <button type="button" className="xp-btn xp-btn--ghost" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>Timeline</button>
+        <XamAiAskButton
+          context={`SRE > Incident ${i.id}`}
+          question={`Explain incident ${i.id}: ${i.title}. What caused it, and what should I check first?`}
+        />
       </div>
       {open === i.id && (
         <div style={{ marginTop: 12 }}>

@@ -122,8 +122,8 @@ class AgentToolRegistryTest {
     @Test
     void exposesOnlyCostAndInventoryTools() {
         assertEquals(List.of("list_cloud_accounts", "get_last_month_spend", "get_spend_summary",
-                "get_cost_anomalies", "get_wasted_resources", "search_playbooks", "list_hosts", "search_logs",
-                "get_log_patterns"), registry.tools().stream().map(AgentTool::name).toList());
+                "get_cost_anomalies", "get_wasted_resources", "get_last_month_spend_all_accounts", "search_playbooks",
+                "list_hosts", "search_logs", "get_log_patterns"), registry.tools().stream().map(AgentTool::name).toList());
     }
 
     @Test
@@ -230,7 +230,7 @@ class AgentToolRegistryTest {
         gcp.setProvider("GCP");
         gcp.setGcpProjectId("my-project");
         when(accounts.findByClientId(9L)).thenReturn(List.of(gcp));
-        // A GCP project id is not matched as an AWS or Azure id, so it is simply not connected for these tools.
+        // A GCP project is found, then refused clearly: the cost tools do not read GCP yet.
         assertThrows(IllegalArgumentException.class, () -> run("get_last_month_spend", client9, "my-project"));
         verifyNoInteractions(finOps, azureDashboard);
     }
@@ -403,5 +403,99 @@ class AgentToolRegistryTest {
         registry.find("list_hosts").orElseThrow().handler().run(client9, Map.of("accountId", "gcp-as-id"));
 
         verify(logTools).listHosts(client9, gcp);
+    }
+
+    // ─── Totals on capped lists, all-accounts spend, GCP lookup ──
+
+    @Test
+    void wasteSendsTheFullCountAndTotalSavingsNotJustTheListedItems() throws Exception {
+        List<DashboardData.WastedResource> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            DashboardData.WastedResource w = new DashboardData.WastedResource();
+            w.setResourceName("disk-" + i);
+            w.setMonthlySavings(10);
+            many.add(w);
+        }
+        when(finOps.getWastedResourcesById(AWS_ID, false)).thenReturn(CompletableFuture.completedFuture(many));
+
+        com.fasterxml.jackson.databind.JsonNode out = mapper.readTree(run("get_wasted_resources", client7, AWS_ID));
+
+        assertEquals(20, out.path("totalCount").asInt());
+        assertEquals(200.0, out.path("totalMonthlySavings").asDouble(), 0.001);
+        assertEquals(15, out.path("items").size());
+        assertTrue(out.path("note").asText().contains("15 largest of 20"));
+    }
+
+    @Test
+    void anomaliesSendTheFullCountAndTotal() throws Exception {
+        List<DashboardData.CostAnomaly> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 18; i++) {
+            DashboardData.CostAnomaly a = new DashboardData.CostAnomaly();
+            a.setService("svc-" + i);
+            a.setUnexpectedSpend(2.5);
+            many.add(a);
+        }
+        when(finOps.getCostAnomaliesById(AWS_ID, false)).thenReturn(CompletableFuture.completedFuture(many));
+
+        com.fasterxml.jackson.databind.JsonNode out = mapper.readTree(run("get_cost_anomalies", client7, AWS_ID));
+
+        assertEquals(18, out.path("totalCount").asInt());
+        assertEquals(45.0, out.path("totalUnexpectedSpend").asDouble(), 0.001);
+        assertEquals(15, out.path("anomalies").size());
+    }
+
+    @Test
+    void lastMonthForAllAccountsReadsEveryAccountTheUserMayOpenInOneCall() throws Exception {
+        when(finOps.getLastMonthSpendById(AWS_ID, false)).thenReturn(CompletableFuture.completedFuture(42.5));
+        com.xammer.cloud.dto.azure.AzureDashboardData az = new com.xammer.cloud.dto.azure.AzureDashboardData();
+        az.setLastMonthSpend(7.0);
+        az.setCurrency("INR");
+        when(azureDashboard.getDashboardData(AZ_SUB, false)).thenReturn(az);
+
+        com.fasterxml.jackson.databind.JsonNode out = mapper.readTree(registry.find("get_last_month_spend_all_accounts")
+                .orElseThrow().handler().run(client7, Map.of()));
+
+        assertEquals(2, out.path("accountCount").asInt());
+        assertEquals(42.5, out.path("accounts").path(0).path("lastMonthSpend").asDouble(), 0.001);
+        assertEquals("INR", out.path("accounts").path(1).path("currency").asText());
+        assertFalse(out.toString().contains(OTHER_CLIENTS_AWS));
+    }
+
+    @Test
+    void oneAccountFailingDoesNotHideTheOthers() throws Exception {
+        when(finOps.getLastMonthSpendById(AWS_ID, false)).thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
+        com.xammer.cloud.dto.azure.AzureDashboardData az = new com.xammer.cloud.dto.azure.AzureDashboardData();
+        az.setLastMonthSpend(7.0);
+        when(azureDashboard.getDashboardData(AZ_SUB, false)).thenReturn(az);
+
+        String out = registry.find("get_last_month_spend_all_accounts").orElseThrow().handler().run(client7, Map.of());
+
+        assertTrue(out.contains("spend did not load for this account"));
+        assertFalse(out.contains("boom"));
+        assertTrue(out.contains("7.0"));
+    }
+
+    @Test
+    void aGcpProjectIsFoundSoItsRefusalSaysWhy() {
+        CloudAccount gcp = new CloudAccount();
+        gcp.setProvider("GCP");
+        gcp.setGcpProjectId("my-project");
+        when(accounts.findByClientId(9L)).thenReturn(List.of(gcp));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> run("get_last_month_spend", client9, "my-project"));
+        assertTrue(ex.getMessage().contains("not supported by the cost tools yet"));
+    }
+
+    @Test
+    void spendSummaryUsesTheUsersTimeZoneForTheMonth() throws Exception {
+        DashboardData kpi = new DashboardData();
+        kpi.setSelectedAccount(new DashboardData.Account());
+        when(awsDashboard.getGranularKpi(AWS_ID, false, client7)).thenReturn(kpi);
+
+        String out = registry.find("get_spend_summary").orElseThrow().handler().run(client7,
+                Map.of("accountId", AWS_ID, XamAiTime.ZONE_ARG, "Pacific/Kiritimati"));
+
+        assertTrue(out.contains("\"asOf\":\"" + java.time.LocalDate.now(java.time.ZoneId.of("Pacific/Kiritimati")) + "\""));
     }
 }

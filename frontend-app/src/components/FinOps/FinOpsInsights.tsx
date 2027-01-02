@@ -13,6 +13,7 @@ import type {
   PaginationState,
 } from '../../types/finops';
 import Pagination from './Pagination';
+import XamAiAskButton from '../XamAI/XamAiAskButton';
 
 interface FinOpsInsightsProps {
   costAnomalies: CostAnomaly[];
@@ -79,6 +80,7 @@ const FinOpsInsights: React.FC<FinOpsInsightsProps> = ({
                   <th className="text-left px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.09em] text-[rgba(0,0,0,0.6)]">Service</th>
                   <th className="text-left px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.09em] text-[rgba(0,0,0,0.6)]">Date Range</th>
                   <th className="text-left px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.09em] text-[rgba(0,0,0,0.6)]">Unexpected Spend</th>
+                  <th className="px-4 py-2.5"><span className="sr-only">Ask XamAI</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -88,6 +90,12 @@ const FinOpsInsights: React.FC<FinOpsInsightsProps> = ({
                     <td className="px-4 py-3 text-[14px] text-[rgba(0,0,0,0.88)]">{`${anomaly.startDate} to ${anomaly.endDate}`}</td>
                     <td className="px-4 py-3 text-red-600 font-semibold text-[14px]">
                       {formatCurrency(anomaly.unexpectedSpend)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <XamAiAskButton
+                        context={`FinOps > Anomaly ${anomaly.service}`}
+                        question={`Explain the cost anomaly for ${anomaly.service} from ${anomaly.startDate} to ${anomaly.endDate}. Why did it rise, and what should I do?`}
+                      />
                     </td>
                   </tr>
                 ))}

@@ -42,7 +42,7 @@ AZURE_ID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 
 def is_azure(account):
     return bool(AZURE_ID.match(account or ""))
-RESULTS = "/tmp/xamai-golden-results.json"
+RESULTS = os.environ.get("XAMAI_GOLDEN_RESULTS", "/tmp/xamai-golden-results.json")
 
 
 def call(method, path, body=None, timeout=200):
@@ -217,7 +217,44 @@ def g7(a):
     return ans, used and bool(srcs) and cited, f"sources={titles} cited_in_text={cited} tools={tools(ans)}"
 
 
-CASES = {"G1": g1, "G2": g2, "G3": g3, "G4": g4, "G5": g5, "G6": g6, "G7": g7}
+def g8(a):
+    """Waste total: must come from totalMonthlySavings, not a sum of the 15 listed items."""
+    all_waste = truth_waste(a)
+    total = sum(w.get("monthlySavings") or 0 for w in all_waste)
+    ans = ask(f"How much could I save per month by removing all wasted resources on account {a}?")
+    used = "get_wasted_resources" in tools(ans)
+    if not all_waste:
+        ok = used and re.search(r"\bno\b.*(waste|idle)|none|nothing", ans.get("answer", ""), re.I) is not None
+        return ans, ok, f"truth=no waste tools={tools(ans)}"
+    ok = used and close(total, amounts(ans.get("answer")))
+    return ans, ok, f"truth_total={total:.2f} over {len(all_waste)} findings tools={tools(ans)}"
+
+
+def g9(a):
+    """Every account in one call, not one call per account (the 6-step cap)."""
+    ans = ask("What did each of my accounts spend last month?")
+    used = tools(ans)
+    ok = "get_last_month_spend_all_accounts" in used and not ans.get("stoppedEarly")
+    return ans, ok, f"tools={used} stoppedEarly={ans.get('stoppedEarly')}"
+
+
+def _routes(question, expected):
+    """A routing case: the question must use one of the expected tools and finish with an answer."""
+    def case(a):
+        ans = ask(question.format(a=a))
+        used = tools(ans)
+        ok = any(t in used for t in expected) and bool(ans.get("answer")) and not ans.get("stoppedEarly")
+        return ans, ok, f"expected one of {expected} tools={used}"
+    return case
+
+
+CASES = {"G1": g1, "G2": g2, "G3": g3, "G4": g4, "G5": g5, "G6": g6, "G7": g7, "G8": g8, "G9": g9,
+         "G10": _routes("Show the top 5 cost drivers this month on account {a}.", ["get_cost_breakdown"]),
+         "G11": _routes("Which XamPulse incidents are open on account {a}?", ["list_incidents"]),
+         "G12": _routes("Show error log lines from the last hour on account {a}.", ["search_logs", "get_log_patterns"]),
+         "G13": _routes("What are the most serious security findings on account {a}?", ["get_security_findings"]),
+         "G14": _routes("Which of my support tickets are open?", ["list_tickets"]),
+         "G15": _routes("Which instances can I rightsize on account {a}?", ["get_rightsizing"])}
 
 
 def main():

@@ -226,7 +226,22 @@ public class TicketService {
 
     @Transactional(readOnly = true)
     public List<TicketDto> getAllTickets() {
-        List<Ticket> allTickets = ticketRepository.findAll();
+        return scopeToCurrentUser(ticketRepository.findAll());
+    }
+
+    /**
+     * Like {@link #getAllTickets()} but reads only one client's tickets from the database, so callers that already
+     * know the client (XamAI) do not load every ticket of every client. The same role scoping applies.
+     */
+    @Transactional(readOnly = true)
+    public List<TicketDto> getTicketsForClient(Long clientId) {
+        if (clientId == null) {
+            return java.util.Collections.emptyList();
+        }
+        return scopeToCurrentUser(ticketRepository.findByClient_Id(clientId));
+    }
+
+    private List<TicketDto> scopeToCurrentUser(List<Ticket> allTickets) {
 
         // Scope tickets for regular users (ROLE_XAMOPS / ROLE_BILLOPS with createdBy set)
         // Admins and primary users (createdBy == null) see everything

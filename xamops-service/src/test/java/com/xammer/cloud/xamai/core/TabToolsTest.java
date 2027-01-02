@@ -161,7 +161,7 @@ class TabToolsTest {
 
         when(autospotting.getSavings(anyString(), any())).thenReturn((ResponseEntity) ResponseEntity.status(500)
                 .body(Map.of("success", false, "error", "Failed to fetch savings: throttled")));
-        IllegalStateException failed = assertThrows(IllegalStateException.class, () -> run("get_autospotting", aws, Map.of()));
+        ToolMessageException failed = assertThrows(ToolMessageException.class, () -> run("get_autospotting", aws, Map.of()));
         assertTrue(failed.getMessage().contains("throttled"));
     }
 
@@ -208,7 +208,7 @@ class TabToolsTest {
         other.setClientId(9L);
         other.setSubject("someone else's");
         other.setStatus("OPEN");
-        when(tickets.getAllTickets()).thenReturn(List.of(mine, other));
+        when(tickets.getTicketsForClient(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(mine, other));
 
         AgentTool t = tabs.tools((u, a) -> aws).stream().filter(x -> x.name().equals("list_tickets")).findFirst().orElseThrow();
         JsonNode out = mapper.readTree(t.handler().run(user, Map.of()));

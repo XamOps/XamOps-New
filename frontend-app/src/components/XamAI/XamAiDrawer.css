@@ -6,8 +6,9 @@
 .xai-drawer {
   --xai-bg: #ffffff;
   --xai-fg: rgba(0, 0, 0, 0.88);
-  --xai-muted: rgba(0, 0, 0, 0.5);
-  --xai-faint: rgba(0, 0, 0, 0.35);
+  /* Text greys meet WCAG AA (4.5:1) on the white surface: muted #666, faint #707070. */
+  --xai-muted: rgba(0, 0, 0, 0.6);
+  --xai-faint: rgba(0, 0, 0, 0.56);
   --xai-border: rgba(0, 0, 0, 0.1);
   --xai-border-strong: rgba(0, 0, 0, 0.2);
   --xai-subtle: #f4f4f5;
@@ -39,8 +40,8 @@ html.dark .xai-drawer,
 .xai-drawer--dark {
   --xai-bg: #1f1f1f;
   --xai-fg: rgba(255, 255, 255, 0.9);
-  --xai-muted: rgba(255, 255, 255, 0.55);
-  --xai-faint: rgba(255, 255, 255, 0.38);
+  --xai-muted: rgba(255, 255, 255, 0.62);
+  --xai-faint: rgba(255, 255, 255, 0.5);
   --xai-border: rgba(255, 255, 255, 0.12);
   --xai-border-strong: rgba(255, 255, 255, 0.24);
   --xai-subtle: #2a2a2a;
@@ -152,7 +153,7 @@ body.xai-resizing {
   background: none;
   color: var(--xai-muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -272,11 +273,14 @@ body.xai-resizing {
   border-radius: 6px;
 }
 .xai-user__text { white-space: pre-wrap; word-break: break-word; }
-.xai-user__context { margin-top: 2px; font-size: 11px; color: var(--xai-muted); }
+.xai-user__context { margin-top: 2px; font-size: 12px; color: var(--xai-muted); }
 
 .xai-answer { word-break: break-word; }
 .xai-answer p { margin: 0 0 8px; }
-.xai-answer ul { margin: 0 0 8px; padding-left: 18px; }
+.xai-answer ul,
+.xai-answer ol { margin: 0 0 8px; padding-left: 18px; }
+.xai-answer ol { list-style: decimal; }
+.xai-answer ul { list-style: disc; }
 .xai-answer li { margin: 2px 0; }
 .xai-answer strong { font-weight: 600; }
 .xai-link {
@@ -376,8 +380,8 @@ body.xai-resizing {
 
 .xai-working {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   color: var(--xai-muted);
   font-size: 12px;
 }
@@ -497,8 +501,168 @@ body.xai-resizing {
   cursor: default;
 }
 .xai-disclaimer {
-  margin: 6px 0 0;
+  margin: 0;
+  flex: 1;
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--xai-faint);
+}
+
+
+/* ─── Layout: chat column beside the Recent list ─────────────── */
+.xai-main { flex: 1; min-height: 0; display: flex; position: relative; }
+.xai-chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.xai-head__title { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; font-weight: 600; }
+.xai-icon--sm { width: 26px; height: 26px; }
+.xai-icon[aria-pressed='true'] { color: var(--xai-fg); background: var(--xai-subtle); }
+
+/* Full-page view (/xamai): Recent chats as a sidebar, the conversation in the middle. */
+.xai-drawer--page { flex: 1; width: 100%; height: 100%; border-left: 0; }
+.xai-drawer--page .xai-recent { position: static; width: 260px; flex: none; border-right: 1px solid var(--xai-border); }
+.xai-drawer--page .xai-empty { padding-top: 8vh; }
+
+/* Recent chats: an overlay inside the drawer, a sidebar on the full page. */
+.xai-recent {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: var(--xai-bg);
+  overflow-y: auto;
+  padding: 4px 8px 12px;
+}
+.xai-recent__head { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 8px; }
+.xai-recent ul { list-style: none; margin: 0; padding: 0; }
+.xai-recent__item { display: flex; align-items: center; gap: 2px; border-radius: 4px; }
+.xai-recent__item:hover, .xai-recent__item--on { background: var(--xai-hover); }
+.xai-recent__item .xai-icon { opacity: 0; }
+.xai-recent__item:hover .xai-icon, .xai-recent__item .xai-icon:focus-visible { opacity: 1; }
+.xai-recent__open {
+  flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; padding: 7px 8px;
+  border: 0; background: transparent; color: var(--xai-fg); font: inherit; text-align: left; cursor: pointer;
+}
+.xai-recent__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xai-recent__when { flex: none; font-size: 12px; color: var(--xai-muted); }
+.xai-recent__empty { padding: 8px 4px; font-size: 12px; }
+.xai-recent__confirm { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12px; width: 100%; }
+.xai-recent__confirm span { flex: 1; }
+.xai-btn--danger { border-color: var(--xai-bad); color: var(--xai-bad); }
+
+/* ─── Live progress while XamAI works ────────────────────────── */
+.xai-working__head { display: flex; align-items: center; gap: 8px; }
+.xai-working__stop { margin-left: auto; height: 24px; display: inline-flex; align-items: center; gap: 5px; }
+.xai-live { list-style: none; margin: 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 3px; }
+.xai-live__step { display: flex; align-items: center; gap: 8px; color: var(--xai-muted); }
+.xai-live__step--done { color: var(--xai-fg); }
+.xai-live__dot { width: 6px; height: 6px; border-radius: 50%; flex: none; border: 1px solid var(--xai-muted); }
+.xai-live__step--running .xai-live__dot { border-color: var(--xai-accent); animation: xai-live-pulse 1s ease-in-out infinite; }
+.xai-live__step--done .xai-live__dot { background: var(--xai-fg); border-color: var(--xai-fg); }
+.xai-live__step--withheld .xai-live__dot { background: var(--xai-warn); border-color: var(--xai-warn); }
+@keyframes xai-live-pulse { 50% { background: var(--xai-accent); transform: scale(1.3); } }
+@media (prefers-reduced-motion: reduce) { .xai-live__step--running .xai-live__dot { animation: none; background: var(--xai-accent); } }
+
+/* ─── "How I got this" ───────────────────────────────────────── */
+.xai-how summary {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--xai-muted);
+  list-style: none; user-select: none;
+}
+.xai-how summary::-webkit-details-marker { display: none; }
+.xai-how summary:hover { color: var(--xai-fg); }
+.xai-how__chev { transition: transform 120ms ease; }
+.xai-how[open] .xai-how__chev { transform: rotate(90deg); }
+.xai-how__list { margin: 4px 0 2px; padding-left: 22px; color: var(--xai-fg); }
+.xai-how__step { margin: 2px 0; }
+.xai-how__step--withheld { color: var(--xai-warn); }
+.xai-how__open { margin-left: 6px; font-size: 12px; }
+
+/* ─── Answer extras ──────────────────────────────────────────── */
+.xai-actions { display: flex; align-items: center; gap: 2px; margin-top: 4px; }
+.xai-actions__thanks { margin-left: 6px; font-size: 12px; }
+.xai-error-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.xai-error-actions .xai-textbtn { margin: 0; display: inline-flex; align-items: center; gap: 4px; }
+
+.xai-scope {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 0 0 6px;
+  border-bottom: 1px solid var(--xai-border); font-size: 12px; color: var(--xai-fg);
+}
+.xai-scope__k { color: var(--xai-muted); margin-right: 2px; }
+
+.xai-codeblock { position: relative; margin: 4px 0 10px; border: 1px solid var(--xai-border); border-radius: 4px; background: var(--xai-subtle); }
+.xai-codeblock pre { margin: 0; padding: 8px 36px 8px 10px; overflow-x: auto; font-family: var(--xai-font-mono); font-size: 12px; line-height: 1.5; white-space: pre; }
+.xai-codeblock__copy {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; display: inline-flex; align-items: center;
+  justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--xai-muted); cursor: pointer;
+}
+.xai-codeblock__copy:hover { background: var(--xai-hover); color: var(--xai-fg); }
+.xai-table-more { padding: 4px 10px; border-top: 1px solid var(--xai-border); font-size: 12px; color: var(--xai-muted); }
+
+.xai-chart { margin: 4px 0 10px; padding: 10px 12px; border: 1px solid var(--xai-border); border-radius: 4px; }
+.xai-chart__title { margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--xai-fg); }
+.xai-chart__unit { margin-top: 6px; font-size: 12px; color: var(--xai-muted); text-align: right; }
+.xai-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.xai-bar { display: grid; grid-template-columns: minmax(70px, 38%) 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.xai-bar__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--xai-fg); }
+.xai-bar__track { height: 8px; background: var(--xai-subtle); border-radius: 2px; overflow: hidden; }
+.xai-bar__fill { display: block; height: 100%; background: var(--xai-muted); border-radius: 2px; }
+.xai-bar__fill--hi { background: var(--xai-accent); }
+.xai-bar__value { font-family: var(--xai-font-num); font-size: 14px; font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }
+.xai-chart__svg { width: 100%; height: 110px; display: block; }
+.xai-chart__axis { stroke: var(--xai-border-strong); stroke-width: 1; }
+.xai-chart__line { stroke: var(--xai-fg); stroke-width: 1.75; vector-effect: non-scaling-stroke; }
+.xai-chart__dot { fill: var(--xai-fg); }
+.xai-chart__dot--hi { fill: var(--xai-accent); }
+.xai-chart__ticks { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--xai-muted); }
+.xai-chart__ticks strong { color: var(--xai-fg); font-weight: 600; }
+
+.xai-cards { list-style: none; margin: 4px 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.xai-card {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--xai-border);
+  border-radius: 4px; color: var(--xai-fg); text-decoration: none;
+}
+.xai-card:hover { border-color: var(--xai-border-strong); background: var(--xai-hover); }
+.xai-card:focus-visible { outline: 2px solid var(--xai-fg); outline-offset: 1px; }
+.xai-card__kind { flex: none; font-family: var(--xai-font-num); font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--xai-muted); }
+.xai-card__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.xai-card__status { flex: none; font-size: 12px; font-weight: 600; }
+.xai-card__status--bad { color: var(--xai-bad); }
+.xai-card__status--warn { color: var(--xai-warn); }
+.xai-card__status--ok { color: var(--xai-ok); }
+.xai-card__status--neutral { color: var(--xai-muted); }
+.xai-card__open { flex: none; font-size: 12px; color: var(--xai-muted); }
+
+.xai-followups { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.xai-followup {
+  padding: 4px 10px; border: 1px solid var(--xai-border-strong); border-radius: 999px; background: transparent;
+  color: var(--xai-fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.xai-followup:hover { background: var(--xai-hover); border-color: var(--xai-fg); }
+.xai-followup:focus-visible { outline: 2px solid var(--xai-fg); outline-offset: 1px; }
+
+/* ─── Footer extras: chips row, @ picker, counter ────────────── */
+.xai-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.xai-chips .xai-chip { max-width: 100%; }
+.xai-input { position: relative; }
+.xai-foot__row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.xai-count { flex: none; font-size: 12px; color: var(--xai-muted); font-variant-numeric: tabular-nums; }
+.xai-tip { margin: 14px 0 0; font-size: 12px; color: var(--xai-muted); }
+.xai-tip kbd {
+  padding: 0 4px; border: 1px solid var(--xai-border-strong); border-radius: 3px; font-family: var(--xai-font-mono); font-size: 12px;
+}
+.xai-mentions {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 5; max-height: 260px; overflow-y: auto;
+  padding: 4px; border: 1px solid var(--xai-border-strong); border-radius: 6px; background: var(--xai-bg);
+}
+.xai-mention {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--xai-fg); font: inherit; text-align: left; cursor: pointer;
+}
+.xai-mention--active, .xai-mention:hover { background: var(--xai-subtle); }
+.xai-mention__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xai-mention__kind { flex: none; font-size: 12px; color: var(--xai-muted); }
+.xai-mentions__empty { padding: 6px 8px; font-size: 12px; color: var(--xai-muted); }
+
+.xai-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
 }

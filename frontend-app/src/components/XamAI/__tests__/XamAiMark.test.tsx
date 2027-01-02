@@ -30,4 +30,23 @@ describe('XamAiMark', () => {
     act(() => vi.advanceTimersByTime(XAMAI_DONE_MS));
     expect(result.current).toBe('idle');
   });
+
+  it('shows an error after a failed answer and listens while the user types', () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ busy, failed, typing }) => useXamAiMarkState(busy, { failed, typing }),
+      { initialProps: { busy: false, failed: false, typing: true } });
+    expect(result.current).toBe('listening');
+    rerender({ busy: true, failed: false, typing: false });
+    expect(result.current).toBe('thinking');
+    rerender({ busy: false, failed: true, typing: false });
+    expect(result.current).toBe('error');
+    act(() => vi.advanceTimersByTime(XAMAI_DONE_MS));
+    expect(result.current).toBe('idle');
+  });
+
+  it('draws the orbit arc used while thinking', () => {
+    const { container } = render(<XamAiMark state="thinking" />);
+    expect(container.querySelector('circle.o')).toBeTruthy();
+    expect(container.querySelector('svg')!.getAttribute('data-state')).toBe('thinking');
+  });
 });

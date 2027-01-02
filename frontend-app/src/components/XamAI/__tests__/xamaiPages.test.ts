@@ -21,11 +21,20 @@ describe('pageInfo', () => {
   });
 
   it('gives every area five suggestions, and unknown pages the overview set with no chip', () => {
-    for (const path of ['/dashboard', '/cost', '/waste', '/xampulse', '/sre', '/autospotting']) {
+    for (const path of ['/dashboard', '/cost', '/waste', '/xampulse', '/sre', '/autospotting', '/security', '/reservation',
+      '/cloudlist', '/cloudk8s', '/complianceops', '/tickets']) {
       expect(pageInfo(path).suggestions).toHaveLength(5);
     }
     const unknown = pageInfo('/my-profile');
     expect(unknown.context).toBeNull();
     expect(unknown.suggestions).toEqual(pageInfo('/dashboard').suggestions);
+  });
+
+  it('gives the other tabs with tools their own chip, and names tabs XamAI cannot read', () => {
+    expect(pageInfo('/azure-security').context).toBe('Security');
+    expect(pageInfo('/complianceops').area).toBe('compliance');
+    expect(pageInfo('/dataops').unsupported).toBe('DBOps');
+    expect(pageInfo('/aiops/agent-observability/traces').unsupported).toBe('Agent Observability');
+    expect(pageInfo('/sre/incidents/knowledge').context).toBe('SRE');
   });
 });

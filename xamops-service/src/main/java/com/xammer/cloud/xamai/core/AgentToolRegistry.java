@@ -116,6 +116,18 @@ public class AgentToolRegistry implements ToolBox {
                         + (a.getAccountName() == null || a.getAccountName().isBlank() ? "" : " (" + a.getAccountName() + ")"));
     }
 
+    /** Provider account id to display name, for the accounts this user may open; used for step labels only. */
+    public Map<String, String> accountNames(ClientUserDetails user) {
+        Map<String, String> names = new LinkedHashMap<>();
+        for (CloudAccount a : accessibleAccounts(user)) {
+            String id = providerAccountId(a);
+            if (id != null) {
+                names.put(id, a.getAccountName() == null || a.getAccountName().isBlank() ? id : a.getAccountName());
+            }
+        }
+        return names;
+    }
+
     // ─── Tool definitions ─────────────────────────────────────────
 
     private List<AgentTool> buildTools() {
@@ -176,11 +188,11 @@ public class AgentToolRegistry implements ToolBox {
                 (user, args) -> {
                     CloudAccount account = ownedAccount(user, args);
                     String id = providerAccountId(account);
-                    YearMonth now = YearMonth.now();
+                    YearMonth now = XamAiTime.thisMonth(args);
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("accountId", id);
                     out.put("provider", account.getProvider());
-                    out.put("asOf", LocalDate.now().toString());
+                    out.put("asOf", XamAiTime.today(args).toString());
                     out.put("currentMonth", now.toString());
                     out.put("lastMonth", now.minusMonths(1).toString());
                     if (isAzure(account)) {
@@ -196,7 +208,7 @@ public class AgentToolRegistry implements ToolBox {
                         DashboardData kpi = dashboardDataService.getGranularKpi(id, false, user);
                         DashboardData.Account a = kpi == null ? null : kpi.getSelectedAccount();
                         if (a == null) {
-                            throw new IllegalStateException("spend summary is not available for this account yet");
+                            throw new ToolMessageException("spend summary is not available for this account yet");
                         }
                         out.put("monthToDateSpend", a.getMonthToDateSpend());
                         out.put("forecastedSpendForCurrentMonth", a.getForecastedSpend());
@@ -219,16 +231,27 @@ public class AgentToolRegistry implements ToolBox {
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("accountId", id);
                     out.put("provider", account.getProvider());
+                    List<DashboardData.CostAnomaly> all;
                     if (isAzure(account)) {
                         AzureCostAnomalyService.AnomalyOutcome outcome = azureCostAnomalyService
                                 .getCostAnomalies(id, false).get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                        out.put("anomalies", limit(largestFirst(outcome.anomalies())));
+                        all = largestFirst(outcome.anomalies());
                         out.put("unavailableReason", outcome.unavailableReason());
                     } else {
                         List<DashboardData.CostAnomaly> anomalies = finOpsService.getCostAnomaliesById(id, false)
                                 .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                        out.put("anomalies", limit(largestFirst(anomalies)));
+                        all = largestFirst(anomalies);
                         out.put("unavailableReason", null);
+                    }
+                    // Totals cover every anomaly, not only the listed ones, so a sum is never taken from a capped list.
+                    out.put("totalCount", all.size());
+                    out.put("totalUnexpectedSpend", round2(all.stream()
+                            .mapToDouble(DashboardData.CostAnomaly::getUnexpectedSpend).sum()));
+                    out.put("anomalies", limit(all));
+                    out.put("shown", Math.min(all.size(), MAX_ITEMS));
+                    if (all.size() > MAX_ITEMS) {
+                        out.put("note", "anomalies lists the " + MAX_ITEMS + " largest of " + all.size()
+                                + "; use totalCount and totalUnexpectedSpend for totals");
                     }
                     return json(out);
                 }));
@@ -241,17 +264,44 @@ public class AgentToolRegistry implements ToolBox {
                 (user, args) -> {
                     CloudAccount account = ownedAccount(user, args);
                     String id = providerAccountId(account);
+                    List<?> sortedItems;
+                    double totalSavings;
                     if (isAzure(account)) {
                         List<AzureWasteItem> items = new ArrayList<>(azureWasteService.getWasteItems(id, false));
                         items.sort(Comparator.comparingDouble(AzureWasteItem::getMonthlySavings).reversed());
-                        return json(limit(items));
+                        totalSavings = items.stream().mapToDouble(AzureWasteItem::getMonthlySavings).sum();
+                        sortedItems = items;
+                    } else {
+                        List<DashboardData.WastedResource> wasted = finOpsService.getWastedResourcesById(id, false)
+                                .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                        List<DashboardData.WastedResource> sorted = new ArrayList<>(wasted == null ? List.of() : wasted);
+                        sorted.sort(Comparator.comparingDouble(DashboardData.WastedResource::getMonthlySavings).reversed());
+                        totalSavings = sorted.stream().mapToDouble(DashboardData.WastedResource::getMonthlySavings).sum();
+                        sortedItems = sorted;
                     }
-                    List<DashboardData.WastedResource> wasted = finOpsService.getWastedResourcesById(id, false)
-                            .get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                    List<DashboardData.WastedResource> sorted = new ArrayList<>(wasted == null ? List.of() : wasted);
-                    sorted.sort(Comparator.comparingDouble(DashboardData.WastedResource::getMonthlySavings).reversed());
-                    return json(limit(sorted));
+                    // Totals cover every finding, not only the listed ones, so "how much could I save" is never a
+                    // sum of the capped list.
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("accountId", id);
+                    out.put("provider", account.getProvider());
+                    out.put("totalCount", sortedItems.size());
+                    out.put("totalMonthlySavings", round2(totalSavings));
+                    out.put("shown", Math.min(sortedItems.size(), MAX_ITEMS));
+                    if (sortedItems.size() > MAX_ITEMS) {
+                        out.put("note", "items lists the " + MAX_ITEMS + " largest of " + sortedItems.size()
+                                + "; use totalCount and totalMonthlySavings for totals");
+                    }
+                    out.put("items", limit(sortedItems));
+                    return json(out);
                 }));
+
+        list.add(new AgentTool(
+                "get_last_month_spend_all_accounts",
+                "Get last calendar month's total spend for EVERY AWS account and Azure subscription this user may "
+                        + "open, in one call, with currency. Use it for 'what did each account spend' or totals across "
+                        + "accounts, instead of calling get_last_month_spend once per account.",
+                schema(Map.of()),
+                (user, args) -> json(allAccountsLastMonth(user))));
 
         list.add(new AgentTool(
                 "search_playbooks",
@@ -380,7 +430,8 @@ public class AgentToolRegistry implements ToolBox {
         }
         String wanted = accountId.trim();
         return accessibleAccounts(user).stream()
-                .filter(a -> wanted.equals(a.getAwsAccountId()) || wanted.equalsIgnoreCase(a.getAzureSubscriptionId()))
+                .filter(a -> wanted.equals(a.getAwsAccountId()) || wanted.equalsIgnoreCase(a.getAzureSubscriptionId())
+                        || ("GCP".equalsIgnoreCase(a.getProvider()) && wanted.equals(a.getGcpProjectId())))
                 .findFirst();
     }
 
@@ -392,6 +443,71 @@ public class AgentToolRegistry implements ToolBox {
         return accountRepository.findByClientId(user.getClientId()).stream()
                 .filter(a -> accessService.canAccess(user, a))
                 .toList();
+    }
+
+    /** At most this many accounts are read by the all-accounts tool, in parallel, each within the FinOps timeout. */
+    static final int MAX_ALL_ACCOUNTS = 50;
+
+    /**
+     * Last month's spend for every AWS and Azure account the user may open. AWS reads start together (FinOpsService is
+     * already asynchronous, on the tenant-aware executor) and are then awaited; Azure reads run in turn on this thread,
+     * so the request's security and tenant context always apply.
+     */
+    private Map<String, Object> allAccountsLastMonth(ClientUserDetails user) {
+        List<CloudAccount> all = accessibleAccounts(user);
+        List<CloudAccount> accounts = all.stream().filter(a -> isAws(a) || isAzure(a)).limit(MAX_ALL_ACCOUNTS).toList();
+        Map<CloudAccount, java.util.concurrent.CompletableFuture<Double>> awsSpend = new LinkedHashMap<>();
+        for (CloudAccount a : accounts) {
+            if (!isAzure(a)) {
+                try {
+                    awsSpend.put(a, finOpsService.getLastMonthSpendById(providerAccountId(a), false));
+                } catch (RuntimeException e) {
+                    awsSpend.put(a, java.util.concurrent.CompletableFuture.failedFuture(e));
+                }
+            }
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (CloudAccount a : accounts) {
+            Map<String, Object> row = accountRow(a);
+            try {
+                if (isAzure(a)) {
+                    AzureDashboardData data = azureDashboardService.getDashboardData(providerAccountId(a), false);
+                    row.put("lastMonthSpend", data.getLastMonthSpend());
+                    row.put("currency", data.getCurrency() == null ? "unknown" : data.getCurrency());
+                } else {
+                    Double spend = awsSpend.get(a).get(FINOPS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    row.put("lastMonthSpend", spend == null ? 0 : spend);
+                    row.put("currency", "USD");
+                }
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                row.put("error", "spend did not load for this account");
+            }
+            rows.add(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("accounts", rows);
+        out.put("accountCount", rows.size());
+        long other = all.stream().filter(a -> !isAws(a) && !isAzure(a)).count();
+        if (other > 0) {
+            out.put("note", other + " account(s) on other providers are not covered by the cost tools yet");
+        }
+        if (all.size() - other > MAX_ALL_ACCOUNTS) {
+            out.put("truncated", "only the first " + MAX_ALL_ACCOUNTS + " accounts were read");
+        }
+        return out;
+    }
+
+    private static Map<String, Object> accountRow(CloudAccount a) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("provider", a.getProvider());
+        row.put("accountName", a.getAccountName());
+        row.put("accountId", providerAccountId(a));
+        return row;
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
     }
 
     /** Largest unexpected spend first, so the cap never drops the anomaly that explains the rise. */
@@ -439,6 +555,7 @@ public class AgentToolRegistry implements ToolBox {
     }
 
     private static <T> List<T> limit(List<T> items) {
+        // Callers that report totals pass the full list and take the counts from it before this cap.
         if (items == null) return List.of();
         return items.size() <= MAX_ITEMS ? items : items.subList(0, MAX_ITEMS);
     }

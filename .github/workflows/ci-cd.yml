@@ -712,6 +712,37 @@ jobs:
           ENDSSH
 
 
+  xamai-golden:
+    name: "[xamops-service] XamAI golden questions on UAT"
+    runs-on: ubuntu-latest
+    needs: [xamops-deploy]
+    if: ${{ !cancelled() && needs.xamops-deploy.result == 'success' }}
+    # Reports, never blocks: answers depend on live model output and UAT data. Runs only when the
+    # XAMAI_GOLDEN_COOKIE secret (a UAT session cookie of a test user, NAME=value) is set.
+    continue-on-error: true
+    environment: uat
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask the golden questions
+        env:
+          XAMOPS_COOKIE: ${{ secrets.XAMAI_GOLDEN_COOKIE }}
+          XAMOPS_BASE_URL: https://uat.xamops.com
+          XAMAI_GOLDEN_ACCOUNT: ${{ vars.XAMAI_GOLDEN_ACCOUNT }}
+          XAMAI_GOLDEN_RESULTS: xamai-golden-results.json
+        run: |
+          if [ -z "$XAMOPS_COOKIE" ]; then
+            echo "XAMAI_GOLDEN_COOKIE is not set; skipping the XamAI golden questions."
+            exit 0
+          fi
+          python3 scripts/xamai_golden.py
+      - name: Upload answers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xamai-golden-results
+          path: xamai-golden-results.json
+          if-no-files-found: ignore
+
   # ══════════════════════════════════════════════════════════
   #  FRONTEND-APP
   # ══════════════════════════════════════════════════════════
