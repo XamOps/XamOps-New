@@ -109,12 +109,15 @@ public class GlobalExceptionHandler {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
 
-        log.error("Unhandled exception — {} {} tenant={}: {}",
-                request.getMethod(), request.getRequestURI(), MDC.get("tenant"), ex.getMessage(), ex);
+        String correlationId = java.util.UUID.randomUUID().toString();
+        log.error("Unhandled exception correlationId={} — {} {} tenant={}: {}",
+                correlationId, request.getMethod(), request.getRequestURI(), MDC.get("tenant"), ex.getMessage(), ex);
 
+        // CWE-209: never echo exception text to the client; the correlation id links this reply to the log entry.
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", new Date());
-        body.put("message", "An unexpected error occurred: " + ex.getMessage());
+        body.put("message", "An unexpected error occurred. Reference: " + correlationId);
+        body.put("correlationId", correlationId);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                 .body(body);

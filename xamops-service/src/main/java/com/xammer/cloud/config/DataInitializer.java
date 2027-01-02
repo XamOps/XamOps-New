@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 
 import java.util.Optional;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.annotation.Value;
 
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -24,6 +25,9 @@ public class DataInitializer implements CommandLineRunner {
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
     private final @Lazy PasswordEncoder passwordEncoder;
+    /** Initial password for a superadmin that does not exist yet. Unset/blank means no account is created. */
+    @Value("${XAMOPS_SUPERADMIN_INITIAL_PASSWORD:}")
+    private String initialSuperAdminPassword;
 
     public DataInitializer(ClientRepository clientRepository, UserRepository userRepository, @Lazy PasswordEncoder passwordEncoder) {
         this.clientRepository = clientRepository;
@@ -71,21 +75,23 @@ public class DataInitializer implements CommandLineRunner {
         });
     }
 
-    private void createSuperAdminIfMissing(Client client) {
-        Optional<User> existingSuperAdmin = userRepository.findByUsername("superadmin");
-        if (existingSuperAdmin.isEmpty()) {
-            logger.info("Creating Default SuperAdmin User...");
-            User superAdmin = new User();
-            superAdmin.setUsername("superadmin");
-            superAdmin.setPassword(passwordEncoder.encode("SuperAdmin@123")); // Default Password
-            superAdmin.setRole("ROLE_SUPER_ADMIN");
-            superAdmin.setClient(client);
-            superAdmin.setEmail("superadmin@xamops.com");
-            userRepository.save(superAdmin);
-            logger.info(">>> SUPERADMIN CREATED | User: superadmin | Pass: SuperAdmin@123 <<<");
+    void createSuperAdminIfMissing(Client client) {
+        if (userRepository.findByUsername("superadmin").isPresent()) {
+            return; // never touch an existing superadmin or its password
         }
+        if (initialSuperAdminPassword == null || initialSuperAdminPassword.isBlank()) {
+            logger.warn("No superadmin exists and XAMOPS_SUPERADMIN_INITIAL_PASSWORD is not set; superadmin account was not created.");
+            return;
+        }
+        User superAdmin = new User();
+        superAdmin.setUsername("superadmin");
+        superAdmin.setPassword(passwordEncoder.encode(initialSuperAdminPassword));
+        superAdmin.setRole("ROLE_SUPER_ADMIN");
+        superAdmin.setClient(client);
+        superAdmin.setEmail("superadmin@xamops.com");
+        userRepository.save(superAdmin);
+        logger.info("Superadmin account created from XAMOPS_SUPERADMIN_INITIAL_PASSWORD.");
     }
-
     private void createUserIfMissing(String username, String password, String role, Client client) {
         if (userRepository.findByUsername(username).isEmpty()) {
             User user = new User(username, passwordEncoder.encode(password), client);
