@@ -39,6 +39,9 @@ type Manager struct {
 	// 5-minute collection cycles so they skip until their cadence elapses.
 	catalogMu      sync.Mutex
 	lastCatalogRun map[string]time.Time
+
+	// Reads active sessions every few seconds between cycles (load over time, sample statements).
+	sessions *ActiveSessionSampler
 }
 
 // catalogDue reports whether the named catalog collector is due to run (its interval has elapsed)
@@ -63,6 +66,7 @@ func NewCollectorManager(cfg *config.Config) *Manager {
 		httpClient:     &http.Client{Timeout: 30 * time.Second},
 		lastCatalogRun: map[string]time.Time{},
 	}
+	m.sessions = startActiveSessionSampler(cfg)
 
 	k8sCfg, err := rest.InClusterConfig()
 	if err != nil {
@@ -196,6 +200,16 @@ func (m *Manager) CollectAll() (*AgentPayload, error) {
 			payload.Batches = append(payload.Batches, batch)
 		} else {
 			log.Printf("WARN: db-wait-events: %v", err)
+		}
+		// Average active sessions per minute and sample statements, from the background sampler.
+		if m.sessions != nil {
+			minutes, samples := m.sessions.Flush(time.Now())
+			if len(minutes) > 0 {
+				payload.Batches = append(payload.Batches, DataBatch{Collector: "db-active-sessions", Items: minutes, Count: len(minutes), CollectedAt: time.Now().UTC()})
+			}
+			if len(samples) > 0 {
+				payload.Batches = append(payload.Batches, DataBatch{Collector: "db-query-samples", Items: samples, Count: len(samples), CollectedAt: time.Now().UTC()})
+			}
 		}
 		// Per-DSN connection and privilege health — always push (even 0 items signals healthy)
 		if batch, err := runDBCollector(ctx, "db-diagnostics", dbTimeout, func(c context.Context) (DataBatch, error) {

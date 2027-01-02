@@ -11,7 +11,9 @@ import { QueryPlanViewer } from './QueryPlanViewer';
 import { AlertDialog } from '../ui/AlertDialog';
 import { useExplainQuery } from '../../hooks/useExplainQuery';
 import { fmtAgo, fmtDurationMs, fmtShare, indexDropCandidate, indexEnforcesConstraint, timeZoneLabel, vacuumGrade, queryGrade } from './dbOpsRules';
-import { QueriesView } from './queries/QueriesView';
+import { QueriesView, type StatementWindow } from './queries/QueriesView';
+import { LoadChart } from './workload/LoadChart';
+import { fetchQuerySamples, fetchQueryStatsWindow, type QuerySample, type WindowedQueryStat } from './workload/workloadApi';
 import { useMongoData } from '../../hooks/useMongoData';
 import { useRedisData } from '../../hooks/useRedisData';
 import {
@@ -55,6 +57,22 @@ const moneyFormatter = (code?: string) => {
   const { symbol, locale } = currencyMeta('Azure', code);
   return (n: number) => `${symbol}${n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
+
+/** Views where the time range applies; the others show the latest state. */
+const RANGE_TABS = new Set<string>(['performance', 'queries']);
+
+/** One row per table from the size and activity lists, for the statement drawer. */
+function mergeTables(sizes: AgentTableSize[], activity: AgentTableActivity[]) {
+  const key = (schema: string, table: string) => `${schema}.${table}`.toLowerCase();
+  const out = new Map<string, { schema: string; table: string; rows?: number; totalSizeBytes?: number; seqScan?: number; idxScan?: number }>();
+  for (const t of sizes) out.set(key(t.schemaName, t.tableName), { schema: t.schemaName, table: t.tableName, rows: t.rows, totalSizeBytes: t.totalSizeBytes });
+  for (const a of activity) {
+    const k = key(a.schemaName, a.tableName);
+    const row = out.get(k) ?? { schema: a.schemaName, table: a.tableName };
+    out.set(k, { ...row, seqScan: a.seqScan, idxScan: a.idxScan });
+  }
+  return [...out.values()];
+}
 
 function fmtTime(ts: number) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -4521,6 +4539,10 @@ export default function DbInstanceDetailDrawer({
   const [userActivity, setUserActivity] = useState<AgentUserActivity[]>([]);
   const [indexUsage, setIndexUsage] = useState<AgentIndexUsage[]>([]);
   const [tableActivity, setTableActivity] = useState<AgentTableActivity[]>([]);
+  // Statements for the selected time range (counters differenced between pushes) and sample executions.
+  const [windowStats, setWindowStats] = useState<{ status: 'loading' | 'ok' | 'error'; hours: number; data: WindowedQueryStat[] }>({ status: 'loading', hours: 0, data: [] });
+  const [querySamples, setQuerySamples] = useState<QuerySample[]>([]);
+  const [pendingStatement, setPendingStatement] = useState<string | null>(null);
   const [lockWaits, setLockWaits] = useState<AgentLockWait[]>([]);
   const [selectedFixId, setSelectedFixId] = useState<string | null>(null);
   // Each tab, and each fix opened from the list, starts at its top. The app shell usually does the
@@ -4546,7 +4568,7 @@ export default function DbInstanceDetailDrawer({
   const [consoleAccess, setConsoleAccess] = useState<'unknown' | 'ok' | 'denied'>('unknown');
   const { selectedAccountIds } = useAccounts();
   const accountId = selectedAccountIds[0] ?? '';
-  const [fixStatuses, setFixStatus] = useFixStatuses(accountId);
+  const [fixStatuses, setFixStatus, fixStatusSync] = useFixStatuses(accountId);
   const { explain, isLoading: explainLoading, result: explainResult, error: explainError, reset: resetExplain } = useExplainQuery(accountId);
 
   // Engine-specific: Mongo / Redis detection + hooks (called unconditionally at top level)
@@ -4583,6 +4605,19 @@ export default function DbInstanceDetailDrawer({
     fetchAgentTimeseries(tsHours).then(data => setAgentTs(data));
     fetchAgentTableSizes().then(data => setTableSizes(data));
   }, [tab, tsHours, fetchAgentTimeseries, fetchAgentTableSizes]);
+
+  useEffect(() => {
+    if (tab !== 'queries' || !accountId) return;
+    let live = true;
+    setWindowStats(w => ({ ...w, status: 'loading', hours: tsHours }));
+    fetchQueryStatsWindow(accountId, tsHours).then(r => {
+      if (live) setWindowStats({ status: r.ok ? 'ok' : 'error', hours: tsHours, data: r.ok ? (r.data ?? []) : [] });
+    });
+    fetchQuerySamples(accountId).then(r => { if (live) setQuerySamples(r.ok ? (r.data ?? []) : []); });
+    fetchAgentTableSizes().then(data => { if (live) setTableSizes(data); });
+    fetchAgentTableActivity().then(data => { if (live) setTableActivity(data); });
+    return () => { live = false; };
+  }, [tab, tsHours, accountId, fetchAgentTableSizes, fetchAgentTableActivity]);
 
   useEffect(() => {
     if (tab !== 'maintenance') return;
@@ -4689,6 +4724,14 @@ export default function DbInstanceDetailDrawer({
     if (s.dbHost === instance.agentHost) return true;
     if (instance.instanceId && s.dsnAlias?.includes(instance.instanceId)) return true;
     // Match RDS instances by endpoint hostname (agent dbHost includes port, endpoint may not)
+    const agentHostname = s.dbHost?.split(':')[0] ?? '';
+    if (agentHostname && instance.rdsData?.endpoint?.includes(agentHostname)) return true;
+    if (agentHostname && instance.instanceId && agentHostname.includes(instance.instanceId)) return true;
+    return false;
+  });
+  const instanceWindowStats = windowStats.data.filter(s => {
+    if (s.dbHost === instance.agentHost) return true;
+    if (instance.instanceId && s.dsnAlias?.includes(instance.instanceId)) return true;
     const agentHostname = s.dbHost?.split(':')[0] ?? '';
     if (agentHostname && instance.rdsData?.endpoint?.includes(agentHostname)) return true;
     if (agentHostname && instance.instanceId && agentHostname.includes(instance.instanceId)) return true;
@@ -4884,6 +4927,7 @@ export default function DbInstanceDetailDrawer({
       <div className="sticky top-0 z-10 bg-white shrink-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-6 py-2 border-b border-[rgba(0,0,0,0.06)]">
         <p className="text-xs text-[rgba(0,0,0,0.55)] min-w-0 truncate" title={identityLine}>{identityLine}</p>
+        {RANGE_TABS.has(tab) ? (
         <div className="flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-0.5 rounded-lg border border-[rgba(0,0,0,0.1)] p-0.5" role="group" aria-label="Time range">
             {RANGE_HOURS.map(h => (
@@ -4893,11 +4937,17 @@ export default function DbInstanceDetailDrawer({
               </button>
             ))}
           </div>
-          <span className="text-xs text-[rgba(0,0,0,0.55)] whitespace-nowrap" title="Applies to load charts. Statement and table totals are cumulative since the statistics were last reset.">
+          <span className="text-xs text-[rgba(0,0,0,0.55)] whitespace-nowrap" title="Applies to the load charts and the statement totals.">
             {rangeLong(tsHours)} · {timeZoneLabel()}
           </span>
           {tsLoading && <Icon icon="mdi:loading" width={13} className="animate-spin text-[rgba(0,0,0,0.55)]" />}
         </div>
+        ) : (
+          // This view shows the latest state, not a range, so the range picker is not offered here.
+          <span className="text-xs text-[rgba(0,0,0,0.55)] whitespace-nowrap shrink-0">
+            Latest data{agentMetrics?.collectedAt ? `, read ${fmtAgo(agentMetrics.collectedAt)}` : ''}
+          </span>
+        )}
       </div>
       <div role="tablist" aria-label="Database sections" className="flex gap-0 px-4 border-b border-[rgba(0,0,0,0.06)] bg-white overflow-x-auto">
         {tabGroups.map(g => {
@@ -5664,6 +5714,18 @@ export default function DbInstanceDetailDrawer({
               <span className="text-xs text-[rgba(0,0,0,0.55)] shrink-0">{rangeLong(tsHours)}, set top right</span>
             </div>
 
+            {/* ── Database load: average active sessions by wait, statement and user (agent sampler) ── */}
+            {accountId && (instance.source === 'agent' || !!instance.agentHost || !!agentMetrics) && (
+              <LoadChart
+                accountId={accountId}
+                hours={tsHours}
+                dbHost={agentMetrics?.dbHost ?? instance.agentHost}
+                dsnAlias={agentMetrics?.dsnAlias}
+                statements={instanceAgentStats}
+                onOpenStatement={id => { setPendingStatement(id); setTab('queries'); }}
+              />
+            )}
+
             {/* ── CloudWatch charts (RDS only, when CloudWatch data is actually available) ── */}
             {instance.source === 'rds' && timeseries !== null && (() => {
               const cpuData = toChartData(timeseries?.cpu);
@@ -5987,6 +6049,7 @@ export default function DbInstanceDetailDrawer({
             selectedId={selectedFixId}
             onSelect={setSelectedFixId}
             sourcesNote={fixSourcesNote}
+            saveError={fixStatusSync.error}
           />
         )}
 
@@ -6004,13 +6067,24 @@ export default function DbInstanceDetailDrawer({
         {/* ── QUERY STATS (Agent) ── */}
         {tab === 'queries' && (
           <QueriesView
-            stats={instanceAgentStats}
+            stats={windowStats.status === 'ok' ? instanceWindowStats : instanceAgentStats}
+            window={{
+              hours: tsHours,
+              status: windowStats.status,
+              start: instanceWindowStats.map(w => w.windowStart).filter(Boolean).sort()[0] ?? null,
+              partial: instanceWindowStats.some(w => w.windowPartial && !w.counterReset),
+              reset: instanceWindowStats.some(w => w.counterReset),
+            } satisfies StatementWindow}
             engine={instance.engine ?? agentMetrics?.dbEngine ?? 'postgres'}
             findings={fixes}
             onOpenFinding={id => openFix(id)}
-            totalQueries={agentMetrics?.totalQueries}
+            totalQueries={windowStats.status === 'ok' ? undefined : agentMetrics?.totalQueries}
             uptimeSeconds={agentMetrics?.uptime}
-            collectedAt={instanceAgentStats[0]?.collectedAt}
+            collectedAt={(windowStats.status === 'ok' ? instanceWindowStats[0]?.collectedAt : undefined) ?? instanceAgentStats[0]?.collectedAt}
+            samples={querySamples.filter(x => instanceMatchesHost(x.dbHost))}
+            tables={instanceTableSizes.length || tableActivity.length ? mergeTables(tableSizes.filter(t => instanceMatchesHost(t.dbHost)), tableActivity.filter(t => instanceMatchesHost(t.dbHost))) : []}
+            initialQueryId={pendingStatement}
+            onInitialHandled={() => setPendingStatement(null)}
           />
         )}
 

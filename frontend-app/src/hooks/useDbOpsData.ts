@@ -219,6 +219,8 @@ export interface AgentQueryStat {
   dbEngine: string;
   dbHost: string;
   queryDigest: string;
+  /** PG: pg_stat_statements.queryid; MySQL: DIGEST. Missing from older agents. */
+  queryId?: string;
   callCount: number;
   totalTimeSeconds: number;
   avgTimeSeconds: number;

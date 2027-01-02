@@ -15,7 +15,9 @@ import com.xammer.cloud.dto.dbops.AgentDiagnosticDto;
 import com.xammer.cloud.dto.dbops.AgentFkGraphDoc;
 import com.xammer.cloud.dto.dbops.AgentLockWaitDto;
 import com.xammer.cloud.dto.dbops.AgentReplicationDto;
+import com.xammer.cloud.dto.dbops.AgentQueryStatDto;
 import com.xammer.cloud.dto.dbops.AgentWaitEventDto;
+import com.xammer.cloud.dto.dbops.QueryStatCounter;
 import com.xammer.cloud.dto.dbops.MongoInstanceMetricsDto;
 import com.xammer.cloud.dto.dbops.MongoSlowOpDto;
 import com.xammer.cloud.dto.dbops.MongoIndexStatDto;
@@ -188,16 +190,15 @@ public class DbAgentService {
                     handleSpecialBatch(batch.getCollector(), dataJson, cfg);
                 }
 
-                // Append to history for db-instance-metrics (enables time-series charts)
-                if ("db-instance-metrics".equals(batch.getCollector())) {
-                    DbAgentMetricsHistory history = new DbAgentMetricsHistory();
-                    history.setDbAgentId(cfg.getId());
-                    history.setDataType(batch.getCollector());
-                    history.setDataJson(dataJson);
-                    history.setItemCount(itemCount);
-                    // COR-17: UTC fallback keeps history timestamps consistent with the UTC read window.
-                    history.setCollectedAt(batch.getCollectedAt() != null ? batch.getCollectedAt() : LocalDateTime.now(ZoneOffset.UTC));
-                    dbAgentMetricsHistoryRepository.save(history);
+                // Append to history (enables time-series charts and time windows):
+                //  - db-instance-metrics and db-active-sessions as pushed;
+                //  - db-query-stats as compact counters only, so a window is the change between pushes.
+                LocalDateTime historyAt = batch.getCollectedAt() != null ? batch.getCollectedAt() : LocalDateTime.now(ZoneOffset.UTC);
+                if ("db-instance-metrics".equals(batch.getCollector())
+                        || "db-active-sessions".equals(batch.getCollector())) {
+                    appendHistory(cfg, batch.getCollector(), dataJson, itemCount, historyAt);
+                } else if ("db-query-stats".equals(batch.getCollector())) {
+                    appendQueryStatCounters(cfg, dataJson, historyAt);
                 }
 
                 response.addResult(batch.getCollector(),
@@ -212,6 +213,28 @@ public class DbAgentService {
         }
 
         return response;
+    }
+
+    private void appendHistory(DbAgentConfig cfg, String dataType, String dataJson, int itemCount, LocalDateTime collectedAt) {
+        DbAgentMetricsHistory history = new DbAgentMetricsHistory();
+        history.setDbAgentId(cfg.getId());
+        history.setDataType(dataType);
+        history.setDataJson(dataJson);
+        history.setItemCount(itemCount);
+        // COR-17: UTC fallback keeps history timestamps consistent with the UTC read window.
+        history.setCollectedAt(collectedAt);
+        dbAgentMetricsHistoryRepository.save(history);
+    }
+
+    private void appendQueryStatCounters(DbAgentConfig cfg, String dataJson, LocalDateTime collectedAt) {
+        try {
+            List<AgentQueryStatDto> stats = objectMapper.readValue(dataJson, new TypeReference<List<AgentQueryStatDto>>() {});
+            List<QueryStatCounter> counters = stats.stream().map(QueryStatCounter::of).toList();
+            appendHistory(cfg, QueryStatCounter.HISTORY_TYPE, objectMapper.writeValueAsString(counters), counters.size(), collectedAt);
+        } catch (Exception e) {
+            // History is an extra; a parse failure must not fail the ingest of the batch itself.
+            logger.warn("db-query-stats history write failed for agent {}: {}", cfg.getAgentName(), e.getMessage());
+        }
     }
 
     /**

@@ -24,6 +24,10 @@ public interface DbAgentMetricsHistoryRepository extends JpaRepository<DbAgentMe
     List<DbAgentMetricsHistory> findTop2ByDbAgentIdAndDataTypeOrderByCollectedAtDesc(
             Long dbAgentId, String dataType);
 
+    /** The newest row at or before a moment: the baseline a time window subtracts from. */
+    java.util.Optional<DbAgentMetricsHistory> findFirstByDbAgentIdAndDataTypeAndCollectedAtLessThanEqualOrderByCollectedAtDesc(
+            Long dbAgentId, String dataType, LocalDateTime atOrBefore);
+
     void deleteByCollectedAtBefore(LocalDateTime cutoff);
 
     /**

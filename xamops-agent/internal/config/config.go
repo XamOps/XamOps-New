@@ -58,6 +58,10 @@ type Config struct {
 	// lock-waits collector emits as long-running/idle-in-transaction; the health service classifies
 	// severity from the same value so the two can never disagree (LOW-5b, default 60s).
 	DBLongXactSecs int
+	// Seconds between active-session samples (pg_stat_activity / performance_schema). The samples
+	// feed the load-over-time chart (average active sessions by wait, statement and user) and the
+	// sample statements in the Queries drawer. 0 turns the sampler off (default 10s).
+	DBActiveSessionSampleSecs int
 
 	// OpenCost settings
 	OpenCostServiceURL string
@@ -113,6 +117,7 @@ func Load() (*Config, error) {
 		DBCollectorTimeoutSeconds: getEnvInt("DB_COLLECTOR_TIMEOUT_SECONDS", 30),
 		DBCatalogCollectInterval:  getEnvInt("DB_CATALOG_COLLECT_INTERVAL", 3600),
 		DBLongXactSecs:            getEnvInt("DB_LONGXACT_SECS", 60),
+		DBActiveSessionSampleSecs: getEnvInt("DB_ACTIVE_SESSION_SAMPLE_SECS", 10),
 
 		// OpenCost
 		OpenCostServiceURL: getEnv("OPENCOST_SERVICE_URL", "http://opencost.opencost.svc.cluster.local:9003"),

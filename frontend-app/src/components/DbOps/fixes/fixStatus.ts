@@ -1,5 +1,9 @@
 /**
- * Per-account finding status (Snoozed / Done), kept in this browser.
+ * Per-account finding status (Snoozed / Done), shared by everyone on the account.
+ *
+ * The marks live on the server (/finding-status), so a teammate sees what someone else marked.
+ * This browser keeps a copy so the page shows marks at once and keeps them if the server cannot be
+ * reached; marks made before the server kept them are uploaded once, then the server's copy wins.
  *
  * Findings are recomputed from live data, so a problem that is really fixed simply stops being
  * produced. "Done" therefore only has to cover the gap until the next collection: if the same
@@ -7,10 +11,12 @@
  * flagged "still detected". "Snoozed" hides a finding until a date, then it is open again.
  */
 import { useCallback, useEffect, useState } from 'react';
+import apiClient from '../../../utils/apiClient';
+import { fetchResult } from '../../../hooks/useDbOpsData';
 import type { Fix } from './dbOpsFixes';
 
 export type StoredStatus = 'done' | 'snoozed';
-export interface FixStatusEntry { status: StoredStatus; at: string; until?: string }
+export interface FixStatusEntry { status: StoredStatus; at: string; until?: string; by?: string }
 export type FixStatusMap = Record<string, FixStatusEntry>;
 
 export type ShownStatus = 'open' | 'done' | 'snoozed';
@@ -18,6 +24,7 @@ export type ShownStatus = 'open' | 'done' | 'snoozed';
 export const SNOOZE_DAYS = 7;
 const KEY = (accountId: string) => `xamops.dbops.findingStatus.v2:${accountId || 'none'}`;
 const EVENT = 'xamops-dbops-fix-status';
+const MIGRATED = (accountId: string) => `xamops.dbops.findingStatus.migrated:${accountId || 'none'}`;
 /** The agent collects every few minutes; data younger than this after marking is not proof. */
 const RECHECK_GRACE_MS = 15 * 60_000;
 
@@ -62,15 +69,109 @@ export function shownStatus(fix: Fix, map: FixStatusMap, now: number = Date.now(
   return { status: 'done', stillDetected: false, at: e.at };
 }
 
-export function useFixStatuses(accountId: string): [FixStatusMap, (fixId: string, status: StoredStatus | null) => void] {
+interface ServerStatus { fixId: string; status: string; at?: string; until?: string; by?: string }
+
+function fromServer(rows: ServerStatus[]): FixStatusMap {
+  const map: FixStatusMap = {};
+  for (const r of rows) {
+    if ((r.status === 'done' || r.status === 'snoozed') && r.fixId && r.at) {
+      map[r.fixId] = { status: r.status, at: r.at, until: r.until ?? undefined, by: r.by ?? undefined };
+    }
+  }
+  return map;
+}
+
+function writeCache(accountId: string, map: FixStatusMap) {
+  try {
+    localStorage.setItem(KEY(accountId), JSON.stringify(map));
+  } catch {
+    // Storage full or blocked: the server still has the marks.
+  }
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: accountId }));
+}
+
+function putStatus(accountId: string, fixId: string, status: StoredStatus | 'open'): Promise<ServerStatus> {
+  return apiClient.put<ServerStatus>(`/api/dbops/aws/${encodeURIComponent(accountId)}/finding-status`, { fixId, status });
+}
+
+export interface FixStatusSync {
+  /** The server copy was read; false while loading or when the server could not be reached. */
+  shared: boolean;
+  /** A change could not be saved; it was undone. */
+  error: string | null;
+}
+
+/**
+ * The account's finding marks: the server's copy, with this browser's copy shown until it loads.
+ * Setting a mark updates the page at once and saves it on the server; if saving fails, the mark is
+ * undone and `error` says so.
+ */
+export function useFixStatuses(accountId: string): [FixStatusMap, (fixId: string, status: StoredStatus | null) => void, FixStatusSync] {
   const [map, setMap] = useState<FixStatusMap>(() => readFixStatuses(accountId));
+  const [sync, setSync] = useState<FixStatusSync>({ shared: false, error: null });
+
   useEffect(() => {
     setMap(readFixStatuses(accountId));
-    const sync = () => setMap(readFixStatuses(accountId));
-    window.addEventListener(EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => { window.removeEventListener(EVENT, sync); window.removeEventListener('storage', sync); };
+    const onChange = () => setMap(readFixStatuses(accountId));
+    window.addEventListener(EVENT, onChange);
+    window.addEventListener('storage', onChange);
+    return () => { window.removeEventListener(EVENT, onChange); window.removeEventListener('storage', onChange); };
   }, [accountId]);
-  const set = useCallback((fixId: string, status: StoredStatus | null) => setMap(writeFixStatus(accountId, fixId, status)), [accountId]);
-  return [map, set];
+
+  useEffect(() => {
+    if (!accountId) return;
+    let live = true;
+    setSync({ shared: false, error: null });
+    (async () => {
+      const res = await fetchResult<ServerStatus[]>(`/api/dbops/aws/${encodeURIComponent(accountId)}/finding-status`);
+      if (!live || !res.ok) return;
+      const server = fromServer(res.data ?? []);
+      // Upload marks this browser made before the server kept them, once per account.
+      let migrated = false;
+      try { migrated = localStorage.getItem(MIGRATED(accountId)) === '1'; } catch { migrated = true; }
+      if (!migrated) {
+        const local = readFixStatuses(accountId);
+        const missing = Object.entries(local).filter(([id]) => !server[id]);
+        for (const [id, e] of missing) {
+          if (e.status === 'snoozed' && e.until && Date.parse(e.until) <= Date.now()) continue;
+          try {
+            const saved = await putStatus(accountId, id, e.status);
+            if (!saved || saved.fixId !== id) continue;
+            const one = fromServer([saved]);
+            if (one[id]) server[id] = one[id];
+          } catch {
+            // Keep going; the mark stays in this browser only.
+          }
+        }
+        try { localStorage.setItem(MIGRATED(accountId), '1'); } catch { /* ignore */ }
+      }
+      if (!live) return;
+      writeCache(accountId, server);
+      setMap(server);
+      setSync({ shared: true, error: null });
+    })();
+    return () => { live = false; };
+  }, [accountId]);
+
+  const set = useCallback((fixId: string, status: StoredStatus | null) => {
+    const before = readFixStatuses(accountId);
+    setMap(writeFixStatus(accountId, fixId, status));
+    setSync(s => ({ ...s, error: null }));
+    putStatus(accountId, fixId, status ?? 'open')
+      .then(saved => {
+        if (!saved || saved.fixId !== fixId) return; // nothing to merge (e.g. demo mode); keep the change
+        const next = { ...readFixStatuses(accountId) };
+        const one = fromServer([saved]);
+        if (one[fixId]) next[fixId] = one[fixId]; else delete next[fixId];
+        writeCache(accountId, next);
+        setMap(next);
+      })
+      .catch(() => {
+        writeCache(accountId, before);
+        setMap(before);
+        setSync(s => ({ ...s, error: 'The change could not be saved, so it was undone. Try again.' }));
+      });
+  }, [accountId]);
+
+  return [map, set, sync];
 }
