@@ -352,6 +352,21 @@ class IncidentAutoResolverTest {
     }
 
     @Test
+    void aCloudWatchAlarmStillInAlarmIsNeverMarkedRecoveredByHostHealth() {
+        Instant earlier = now.minus(Duration.ofMinutes(3));
+        XpPredefinedAlertState alarm = row(7L, PredefinedAlertCatalog.CLOUDWATCH_ALARM,
+                "arn:aws:cloudwatch:ap-south-1:123456789012:alarm:Prod-Swap-WARNING-20", "i-1", earlier, null);
+        IncidentAutoResolver.PredefinedHealth h = new IncidentAutoResolver.PredefinedHealth();
+        h.liveHosts.add("i-1");
+        h.hostSignalsRead.add(PredefinedAlertCatalog.CLOUDWATCH_ALARM);
+        h.containerScanRead = true;
+        resolver().recordPredefinedHealth(7L, h, now);
+        assertNull(alarm.getRecoveredAt(), "only the alarm's own OK recovers it");
+        h.switchedOff.add(PredefinedAlertCatalog.CLOUDWATCH_ALARM);
+        resolver().recordPredefinedHealth(7L, h, now);
+        assertNull(alarm.getRecoveredAt(), "switching the alert off does not recover an alarm still in ALARM");
+    }
+    @Test
     void aQuietKeyWhoseOwnCheckFailedGetsNoEvidence() {
         Instant earlier = now.minus(Duration.ofMinutes(3));
         XpPredefinedAlertState heap = row(7L, PredefinedAlertCatalog.JVM_HEAP, "i-1|jvm", "i-1", earlier, null);

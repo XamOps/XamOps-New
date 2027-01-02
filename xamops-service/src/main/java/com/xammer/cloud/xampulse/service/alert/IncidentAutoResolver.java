@@ -135,6 +135,10 @@ public class IncidentAutoResolver {
         if (key == null || h.signalled.contains(healthKey)) {
             return false;
         }
+        if (PredefinedAlertCatalog.CLOUDWATCH_ALARM.equals(key)) {
+            // Only the alarm's own OK (CloudWatchAlarmIngestService) recovers it; a live host proves nothing about it.
+            return false;
+        }
         boolean off = h.switchedOff.contains(key);
         if (!off && (metricKeys.contains(key) || applicationKeys.contains(key))) {
             return h.healthy.contains(healthKey);
