@@ -1,6 +1,7 @@
 package com.xammer.cloud.xamai.chat;
 
 import com.xammer.cloud.security.ClientUserDetails;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -36,6 +37,8 @@ public class XamAiLimiter {
     private final Map<Long, AtomicLong> tokens = new ConcurrentHashMap<>();
     private volatile LocalDate tokenDay;
 
+    // Two constructors: without @Autowired Spring looks for a no-arg one and startup fails.
+    @Autowired
     public XamAiLimiter(@Value("${xamai.limits.questions-per-hour:30}") int questionsPerHour,
                         @Value("${xamai.limits.concurrent-per-user:2}") int concurrentPerUser,
                         @Value("${xamai.limits.tokens-per-client-per-day:2000000}") long tokensPerClientPerDay) {

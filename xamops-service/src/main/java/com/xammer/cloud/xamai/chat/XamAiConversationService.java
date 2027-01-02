@@ -37,11 +37,13 @@ public class XamAiConversationService {
     private final ObjectMapper mapper;
     private final int retentionDays;
 
+    // The parameter must be named objectMapper: two ObjectMapper beans exist (objectMapper, redisObjectMapper)
+    // and Spring picks between them by parameter name. Any other name fails startup.
     public XamAiConversationService(XamaiConversationRepository conversations, XamaiChatTurnRepository turns,
-                                    ObjectMapper mapper, @Value("${xamai.chat.retention-days:90}") int retentionDays) {
+                                    ObjectMapper objectMapper, @Value("${xamai.chat.retention-days:90}") int retentionDays) {
         this.conversations = conversations;
         this.turns = turns;
-        this.mapper = mapper;
+        this.mapper = objectMapper;
         this.retentionDays = Math.max(1, retentionDays);
     }
 

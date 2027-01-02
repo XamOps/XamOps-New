@@ -69,9 +69,11 @@ public class XamAiController {
         this.chatExecutor = chatExecutor;
     }
 
+    // The parameter must be named objectMapper: two ObjectMapper beans exist (objectMapper, redisObjectMapper)
+    // and Spring picks between them by parameter name. Any other name fails startup.
     @Autowired(required = false)
-    void setMapper(ObjectMapper mapper) {
-        this.mapper = mapper;
+    void setMapper(ObjectMapper objectMapper) {
+        this.mapper = objectMapper;
     }
 
     /**
