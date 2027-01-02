@@ -121,6 +121,11 @@ public class SecurityFindingNotifier {
 
     /** How long an unlinked finding that will get an incident waits for the link before it is emailed here anyway. */
     static final java.time.Duration LINK_GRACE = java.time.Duration.ofMinutes(2);
+    /**
+     * How long after an incident claims its email the send counts as still in flight. A finding linked to such an
+     * incident waits (not marked) so that, if the send fails and the claim is given back, it is emailed here.
+     */
+    static final java.time.Duration SEND_GRACE = java.time.Duration.ofMinutes(2);
 
     /** Optional: which accounts have XamPulse (an xp_account_config row). */
     private com.xammer.cloud.xampulse.repository.XpAccountConfigRepository xpAccountConfigs;
@@ -256,7 +261,21 @@ public class SecurityFindingNotifier {
             }
             // Left out only when its incident actually claimed its email; an incident with nowhere to send (no
             // primary user, no email channel) never claims, so the finding is emailed here as before.
-            Set<Long> emailed = incidentsThatEmailed(account, pending);
+            Map<Long, Instant> claims = incidentsThatEmailed(account, pending);
+            // A claim younger than SEND_GRACE may still fail and be given back: wait for the next pass, unmarked.
+            Instant sendStart = Instant.now().minus(SEND_GRACE);
+            Set<Long> inFlight = claims.entrySet().stream()
+                    .filter(e -> e.getValue() == null || e.getValue().isAfter(sendStart))
+                    .map(Map.Entry::getKey).collect(Collectors.toSet());
+            if (!inFlight.isEmpty()) {
+                pending = pending.stream()
+                        .filter(f -> f.getXpIncidentId() == null || !inFlight.contains(f.getXpIncidentId()))
+                        .collect(Collectors.toList());
+                if (pending.isEmpty()) {
+                    return;
+                }
+            }
+            Set<Long> emailed = claims.keySet();
             toEmail = pending.stream()
                     .filter(f -> f.getXpIncidentId() == null || !emailed.contains(f.getXpIncidentId()))
                     .collect(Collectors.toList());
@@ -330,20 +349,25 @@ public class SecurityFindingNotifier {
         }
     }
 
-    /** Of the incidents these findings are linked to, the ids (this account's only) whose email was claimed. */
-    private Set<Long> incidentsThatEmailed(CloudAccount account, List<CloudSecurityFinding> findings) {
+    /** Of the incidents these findings are linked to, the ids (this account's only) whose email was claimed, with the claim time. */
+    private Map<Long, Instant> incidentsThatEmailed(CloudAccount account, List<CloudSecurityFinding> findings) {
         Set<Long> linked = findings.stream().map(CloudSecurityFinding::getXpIncidentId)
                 .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         if (linked.isEmpty() || xpIncidents == null) {
-            return Set.of();
+            return Map.of();
         }
         try {
-            return xpIncidents.findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(account.getId(), linked)
-                    .stream().map(com.xammer.cloud.xampulse.domain.XpIncident::getId).collect(Collectors.toSet());
+            Map<Long, Instant> out = new HashMap<>();
+            for (var i : xpIncidents.findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(account.getId(), linked)) {
+                if (i != null && i.getId() != null && account.getId().equals(i.getCloudAccountId())) {
+                    out.put(i.getId(), i.getPredefinedEmailSentAt());
+                }
+            }
+            return out;
         } catch (Exception e) {
             // Unknown means the finding is emailed here: a possible second email rather than none.
             log.debug("[SecNotify] Could not read XamPulse incidents for {}: {}", account.getAwsAccountId(), e.getMessage());
-            return Set.of();
+            return Map.of();
         }
     }
 

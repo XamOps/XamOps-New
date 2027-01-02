@@ -557,7 +557,15 @@ class SecurityFindingNotifierTest {
                         com.xammer.cloud.xampulse.domain.XpIncident i = new com.xammer.cloud.xampulse.domain.XpIncident();
                         i.setId(900L);
                         i.setCloudAccountId(CLOUD_ACCOUNT_ID);
-                        i.setPredefinedEmailSentAt(Instant.now());
+                        i.setPredefinedEmailSentAt(Instant.now().minus(java.time.Duration.ofMinutes(10)));
+                        out.add(i);
+                    }
+                    if (ids.contains(902L)) {
+                        // Claimed seconds ago: its send may still fail and give the claim back.
+                        com.xammer.cloud.xampulse.domain.XpIncident i = new com.xammer.cloud.xampulse.domain.XpIncident();
+                        i.setId(902L);
+                        i.setCloudAccountId(CLOUD_ACCOUNT_ID);
+                        i.setPredefinedEmailSentAt(Instant.now().minusSeconds(5));
                         out.add(i);
                     }
                     return out;
@@ -604,6 +612,42 @@ class SecurityFindingNotifierTest {
         assertEquals(List.of(1L, 2L), marked());
     }
 
+    @Test
+    void aFindingWhoseIncidentClaimedItsEmailMomentsAgoWaitsUnmarked() {
+        securityIncidents(true, true, true);
+        pending(linked(1L, 902L));
+        notifier.notifyForAccount(account());
+        verify(emailService, never()).sendHtmlEmail(anyString(), anyString(), anyString());
+        verify(notificationRepository, never()).save(any(SecurityNotification.class));
+        verify(findingRepository, never()).markNotified(anyList(), any());
+    }
+    @Test
+    void aFindingWhoseInFlightSendFailedIsEmailedOnTheNextPass() {
+        securityIncidents(true, true, true);
+        pending(linked(1L, 902L));
+        notifier.notifyForAccount(account());
+        verify(findingRepository, never()).markNotified(anyList(), any());
+        // The send failed and the claim was given back: incident 902 no longer reads as claimed.
+        when(xpIncidents.findByCloudAccountIdAndIdInAndPredefinedEmailSentAtIsNotNull(eq(CLOUD_ACCOUNT_ID), any()))
+                .thenReturn(List.of());
+        notifier.notifyForAccount(account());
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendHtmlEmail(eq("ops@example.com"), anyString(), html.capture());
+        assertTrue(html.getValue().contains("Linked 1"));
+        assertEquals(List.of(1L), marked());
+    }
+    @Test
+    void onlyTheFindingWithAnInFlightSendWaitsTheRestGoOut() {
+        securityIncidents(true, true, true);
+        pending(linked(1L, 902L), linked(2L, 900L), linked(3L, 901L));
+        notifier.notifyForAccount(account());
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendHtmlEmail(eq("ops@example.com"), anyString(), html.capture());
+        assertTrue(html.getValue().contains("Linked 3"));
+        assertFalse(html.getValue().contains("Linked 1"));
+        assertFalse(html.getValue().contains("Linked 2"));
+        assertEquals(List.of(2L, 3L), marked());
+    }
     @Test
     void anUnreadableIncidentEmailClaimMeansTheFindingIsEmailedHere() {
         securityIncidents(true, true, true);
