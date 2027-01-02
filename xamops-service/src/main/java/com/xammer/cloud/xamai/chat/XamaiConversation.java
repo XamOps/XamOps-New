@@ -9,7 +9,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
-/** One saved XamAI chat of one user. See V20261231_13__xamai_chat.sql. */
+/** One saved XamAI chat of one user. See V20261231_16__xamai_chat.sql. */
 @Entity
 @Table(name = "xamai_conversation")
 @Getter

@@ -13,7 +13,7 @@ import java.time.Instant;
 
 /**
  * One question and its answer in a saved chat. Also the audit record of who asked what about which accounts and which
- * tools ran. See V20261231_13__xamai_chat.sql.
+ * tools ran. See V20261231_16__xamai_chat.sql.
  */
 @Entity
 @Table(name = "xamai_chat_turn")
