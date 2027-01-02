@@ -336,6 +336,13 @@
 .xp-sre__answer { margin: 4px 0 0; font-size: var(--xp-fs-lg); font-weight: 500; }
 .xp-sre__block { margin-top: var(--xp-s2); }
 .xp-sre__cause { font-size: var(--xp-fs-xl); font-weight: 500; }
+.xp-sre-brief__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--xp-s5); }
+@media (min-width: 1024px) { .xp-sre-brief__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.xp-sre-brief__lead { margin: 4px 0 0; font-size: var(--xp-fs-lg); font-weight: 500; line-height: 1.45; }
+.xp-sre-brief__cmd { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: baseline; }
+.xp-sre-brief__cmd code { font-family: var(--xp-mono); font-size: var(--xp-fs-sm); background: var(--xp-surface); border: 1px solid var(--xp-edge); border-radius: var(--xp-radius-sm); padding: 1px 6px; overflow-wrap: anywhere; }
+.xp-sre-brief__copy { font-size: var(--xp-fs-xs); color: var(--xp-muted); border: 1px solid var(--xp-edge); border-radius: var(--xp-radius-sm); padding: 0 6px; background: transparent; cursor: pointer; }
+.xp-sre-brief__copy:hover { color: inherit; }
 .xp-sre .xp-progress li { flex: 1 1 110px; }
 .xp-table__detail td { height: auto; white-space: normal; padding: var(--xp-s3) 12px; }
 /* Progress steps: done in green, the current step ink-bordered, a step that is not available yet dashed and muted. */

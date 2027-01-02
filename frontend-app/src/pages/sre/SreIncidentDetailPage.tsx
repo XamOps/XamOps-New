@@ -11,9 +11,9 @@ import { useOptionalTopbarDispatch } from '../../contexts/TopbarContext';
 import { useXpAccounts } from '../../hooks/xampulse/useXamPulseQueries';
 import { HostList, IncidentActions } from './SreActions';
 import { SreIncidentSignals } from './SreIncidentSignals';
-import { ageText, ec2StatusLines, investigationStatus, isSecurityIncident, nextStep, parseEvidence, progressSteps, StepStatus } from './sreModel';
+import { ageText, ec2StatusLines, investigationStatus, isSecurityIncident, nextStep, parseEvidence, progressSteps, SrePlaybook, StepStatus } from './sreModel';
 import { FoldedTimeline } from './SreTimeline';
-import { SreRemediation } from './SreRemediation';
+import { SreIncidentBrief } from './SreIncidentBrief';
 import { SreIncidentKnowledge, useIncidentKnowledge } from './SreIncidentKnowledge';
 import { SreIncidentChanges } from './SreIncidentChanges';
 import { RESPOND_INCIDENTS_TITLE } from '../../constants/xampulseNav';
@@ -52,6 +52,7 @@ const SreIncidentDetailPage: React.FC = () => {
   const [inv, setInv] = useState<SreInvestigation | null>(null);
   const [hostNames, setHostNames] = useState<Record<string, string> | undefined>(undefined);
   const [securityFindings, setSecurityFindings] = useState<SreSecurityFinding[]>([]);
+  const [playbook, setPlaybook] = useState<SrePlaybook[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
   const topbar = useOptionalTopbarDispatch();
@@ -65,6 +66,7 @@ const SreIncidentDetailPage: React.FC = () => {
       setInv(data.investigation);
       setHostNames(data.hostNames);
       setSecurityFindings(data.security?.findings ?? []);
+      setPlaybook(data.playbook ?? []);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the incident');
@@ -162,6 +164,8 @@ const SreIncidentDetailPage: React.FC = () => {
           )}
         </section>
 
+        {!isSecurityIncident(incident) && <SreIncidentBrief incident={incident} inv={inv} playbook={playbook} />}
+
         <ol aria-label="Progress" className="xp-progress">
           {progressSteps(incident, inv, knowledge.entry).map((step) => (
             <li key={step.id} data-status={step.status} aria-label={`${step.label}: ${STEP_TEXT[step.status]}`}>
@@ -217,7 +221,7 @@ const SreIncidentDetailPage: React.FC = () => {
               <p className="mt-3 xp-t-md xp-muted">{inv.error}</p>
             )}
 
-            {inv?.probableCause && (
+            {inv?.probableCause && isSecurityIncident(incident) && (
               <div className="mt-3">
                 <div className="xp-muted xp-t-sm">Probable cause</div>
                 <div className="xp-sre__cause">{inv.probableCause}</div>
@@ -225,6 +229,9 @@ const SreIncidentDetailPage: React.FC = () => {
               </div>
             )}
 
+            {inv?.probableCause && !isSecurityIncident(incident) && (
+              <p className="mt-3 xp-t-sm xp-muted">The cause and fix steps are at the top of this page.</p>
+            )}
             {evidence.length > 0 && (
               <div className="mt-3 xp-t-md">
                 <div className="xp-muted xp-t-sm">Evidence</div>
@@ -241,7 +248,6 @@ const SreIncidentDetailPage: React.FC = () => {
                 )}
               </div>
             )}
-            <SreRemediation report={inv?.report} />
 
             {inv?.report && (
               <details className="mt-3">

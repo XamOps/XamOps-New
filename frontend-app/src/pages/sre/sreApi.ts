@@ -1,5 +1,6 @@
 import { apiFetchJson } from '../../utils/apiClient';
 import type { AgentTrace } from '../../components/XamAI/agentTrace';
+import type { SrePlaybook } from './sreModel';
 
 /** A XamPulse incident, as returned by /api/xamai/sre. */
 export interface SreIncident {
@@ -80,6 +81,8 @@ export const fetchSreIncident = (id: string) =>
     hostNames?: Record<string, string>;
     /** Only on SECURITY incidents: the findings linked to it. */
     security?: { findings: SreSecurityFinding[] } | null;
+    /** XamOps' standard guidance for the incident's kinds (added; absent on an older server). */
+    playbook?: SrePlaybook[] | null;
   }>(
     `/api/xamai/sre/incidents/${encodeURIComponent(id)}`);
 

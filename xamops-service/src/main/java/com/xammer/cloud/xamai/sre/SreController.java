@@ -149,6 +149,7 @@ public class SreController {
         body.put("incident", incident);
         body.put("investigation", full(investigations.find(id).orElse(null)));
         body.put("hostNames", namesOf(incident));
+        body.put("playbook", playbookOf(incident));
         Map<String, Object> security = securityOf(incident);
         if (security != null) {
             body.put("security", security);
@@ -156,6 +157,15 @@ public class SreController {
         return ResponseEntity.ok(body);
     }
 
+    /** XamOps' standard guidance for the incident's kinds (XamOps' own text); empty for security incidents. */
+    private List<com.xammer.cloud.xampulse.service.alert.IncidentPlaybook.Playbook> playbookOf(XpIncident incident) {
+        try {
+            return com.xammer.cloud.xampulse.service.alert.IncidentPlaybook.forIncident(incident.origin(),
+                    incidentService.conditionKeysOf(incident.accountId(), incident.id()));
+        } catch (RuntimeException e) {
+            return List.of(); // guidance is optional: the page still shows the incident
+        }
+    }
     /** Most linked findings shown on a SECURITY incident's page. */
     static final int MAX_SECURITY_FINDINGS = 50;
 

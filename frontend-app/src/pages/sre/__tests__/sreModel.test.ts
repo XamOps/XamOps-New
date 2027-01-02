@@ -52,11 +52,11 @@ describe('sreModel', () => {
   });
 
   it('says what to do next for each state', () => {
-    expect(nextStep(base, null)).toBe('Acknowledge this incident so others know someone is on it.');
-    expect(nextStep({ ...base, state: 'SNOOZED' }, inv('DONE', { probableCause: 'c' }))).toBe('Acknowledge this incident so others know someone is on it.');
-    expect(nextStep({ ...base, state: 'ACKED' }, inv('RUNNING'))).toBe("Wait for XamAI. It is reading this incident's metrics, logs and history.");
-    expect(nextStep({ ...base, state: 'ACKED' }, inv('DONE', { probableCause: 'c' }))).toBe('Read the probable cause and act on it, then resolve the incident.');
-    expect(nextStep({ ...base, state: 'ACKED' }, inv('FAILED'))).toBe('XamAI did not find a cause. Check the signals, or use Investigate again.');
+    expect(nextStep(base, null)).toBe('Acknowledge this incident so others know someone is on it, then follow How to fix below.');
+    expect(nextStep({ ...base, state: 'SNOOZED' }, inv('DONE', { probableCause: 'c' }))).toBe('Acknowledge this incident so others know someone is on it, then follow How to fix below.');
+    expect(nextStep({ ...base, state: 'ACKED' }, inv('RUNNING'))).toBe("Start with the standard steps in How to fix. XamAI is reading this incident's metrics, logs and history.");
+    expect(nextStep({ ...base, state: 'ACKED' }, inv('DONE', { probableCause: 'c' }))).toBe('Follow How to fix below, then check that it worked. XamPulse resolves the incident once it has stayed clear for 15 minutes.');
+    expect(nextStep({ ...base, state: 'ACKED' }, inv('FAILED'))).toBe('XamAI did not find a cause. Follow the standard steps in How to fix, check the signals, or use Investigate again.');
     expect(nextStep({ ...base, state: 'RESOLVED' }, null)).toBe('Nothing to do. This incident is resolved.');
   });
 

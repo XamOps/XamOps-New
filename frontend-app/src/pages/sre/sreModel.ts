@@ -56,15 +56,17 @@ export const investigationStatus = (inv: SreInvestigation | null | undefined, re
   return { label: 'Skipped', at: inv.finishedAt ?? null };
 };
 
-const hasCause = (inv: SreInvestigation | null | undefined): boolean => !!inv && inv.status === 'DONE' && !!inv.probableCause;
+export const hasCause = (inv: SreInvestigation | null | undefined): boolean => !!inv && inv.status === 'DONE' && !!inv.probableCause;
 
 /** One plain sentence saying what a person should do next, from the incident's real state. */
 export const nextStep = (incident: Pick<SreIncident, 'state'>, inv: SreInvestigation | null | undefined): string => {
   if (incident.state === 'RESOLVED') return 'Nothing to do. This incident is resolved.';
-  if (incident.state === 'OPEN' || incident.state === 'SNOOZED') return 'Acknowledge this incident so others know someone is on it.';
-  if (isInProgress(inv)) return "Wait for XamAI. It is reading this incident's metrics, logs and history.";
-  if (hasCause(inv)) return 'Read the probable cause and act on it, then resolve the incident.';
-  return 'XamAI did not find a cause. Check the signals, or use Investigate again.';
+  if (incident.state === 'OPEN' || incident.state === 'SNOOZED') {
+    return 'Acknowledge this incident so others know someone is on it, then follow How to fix below.';
+  }
+  if (isInProgress(inv)) return "Start with the standard steps in How to fix. XamAI is reading this incident's metrics, logs and history.";
+  if (hasCause(inv)) return 'Follow How to fix below, then check that it worked. XamPulse resolves the incident once it has stayed clear for 15 minutes.';
+  return 'XamAI did not find a cause. Follow the standard steps in How to fix, check the signals, or use Investigate again.';
 };
 
 export type StepStatus = 'done' | 'current' | 'todo' | 'unavailable';
@@ -235,6 +237,49 @@ export const reportSection = (report: string | null | undefined, heading: string
   }
   return out;
 };
+const HEADING = /^\**[A-Z][A-Za-z]*( [A-Za-z]+)*\**\s*:/;
+/**
+ * The text on a one-line report heading ("Summary: …"), with any plain lines that follow it up to the next heading,
+ * bullet or blank line. Null when the report has no such heading or it is empty.
+ */
+export const reportLine = (report: string | null | undefined, heading: string): string | null => {
+  if (!report) return null;
+  const lines = report.split(/\r?\n/);
+  const head = new RegExp(`^\\s*\\**\\s*${escapeRegExp(heading.trim()).replace(/ +/g, '\\s+')}\\s*\\**\\s*:\\s*\\**\\s*(.*)$`, 'i');
+  const start = lines.findIndex((l) => head.test(l));
+  if (start < 0) return null;
+  const parts = [(head.exec(lines[start])?.[1] ?? '').replace(/\*+/g, '').trim()];
+  for (const raw of lines.slice(start + 1)) {
+    const l = raw.trim();
+    if (!l || HEADING.test(l) || /^([-*•]|\d+[.)])\s+/.test(l)) break;
+    parts.push(l);
+  }
+  const text = parts.filter(Boolean).join(' ').trim();
+  return text || null;
+};
+/** The bullet or numbered lines under a report heading ("- x", "* x", "1. x"), up to the next heading. */
+export const reportSteps = (report: string | null | undefined, heading: string): string[] => {
+  if (!report) return [];
+  const lines = report.split(/\r?\n/);
+  const head = new RegExp(`^\\s*\\**\\s*${escapeRegExp(heading.trim()).replace(/ +/g, '\\s+')}\\s*\\**\\s*:`, 'i');
+  const start = lines.findIndex((l) => head.test(l));
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const raw of lines.slice(start + 1)) {
+    const l = raw.trim();
+    if (HEADING.test(l)) break;
+    const m = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(l);
+    if (m && m[1].trim()) out.push(m[1].trim());
+  }
+  return out;
+};
+/** XamAI's fix steps: the "Fix steps:" section, or an older report's "Suggested remediation:" bullets. */
+export const fixSteps = (report: string | null | undefined): string[] => {
+  const steps = reportSteps(report, 'Fix steps');
+  return steps.length > 0 ? steps : parseRemediation(report);
+};
+/** XamOps' standard guidance for one kind of incident, from the detail response's `playbook`. */
+export interface SrePlaybook { key: string; title: string; meaning: string; causes: string[]; steps: string[]; verify: string[] }
 /** The steps a person can take now, from a security report's "Contain now:" section. XamAI never runs them. */
 export const containNowSteps = (report: string | null | undefined): string[] => reportSection(report, 'Contain now');
 /** The Evidence lines XamAI wrote from CloudTrail (each starts "CloudTrail"). */

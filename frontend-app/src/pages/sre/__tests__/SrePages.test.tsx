@@ -171,7 +171,8 @@ describe('SRE pages', () => {
     expect(screen.getByText('Checked 2 sources')).toBeTruthy();
     expect(screen.getByText('(withheld for safety)')).toBeTruthy();
     expect(screen.getByText('Screened by Azure AI Prompt Shields')).toBeTruthy();
-    expect(screen.getByText('CPU 96% on i-web-1')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Timeline' })).getByText('CPU 96% on i-web-1')).toBeTruthy();
+    expect(screen.getByTestId('sre-brief-signal').textContent).toContain('CPU 96% on i-web-1');
   });
 
   it('asks for a fresh investigation', async () => {
@@ -360,9 +361,9 @@ describe('SRE incident detail layout', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each([
-    ['OPEN', null, 'Acknowledge this incident so others know someone is on it.'],
-    ['ACKED', { status: 'RUNNING' }, "Wait for XamAI. It is reading this incident's metrics, logs and history."],
-    ['ACKED', { status: 'DONE', probableCause: 'A cron job saturated CPU.' }, 'Read the probable cause and act on it, then resolve the incident.'],
+    ['OPEN', null, 'Acknowledge this incident so others know someone is on it, then follow How to fix below.'],
+    ['ACKED', { status: 'RUNNING' }, "Start with the standard steps in How to fix. XamAI is reading this incident's metrics, logs and history."],
+    ['ACKED', { status: 'DONE', probableCause: 'A cron job saturated CPU.' }, 'Follow How to fix below, then check that it worked. XamPulse resolves the incident once it has stayed clear for 15 minutes.'],
     ['RESOLVED', { status: 'DONE', probableCause: 'x' }, 'Nothing to do. This incident is resolved.'],
   ])('tells the next step for a %s incident', async (state, inv, text) => {
     open({ state }, inv);

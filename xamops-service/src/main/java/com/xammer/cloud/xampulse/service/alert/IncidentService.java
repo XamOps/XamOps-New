@@ -696,6 +696,20 @@ public class IncidentService {
         return true;
     }
 
+    /**
+     * The predefined condition keys of one incident of this account, in the order they joined (for its standard fix
+     * guidance). Empty when the incident is not this account's. The caller has already checked the user may see it.
+     */
+    @Transactional(readOnly = true)
+    public Set<String> conditionKeysOf(Long accountId, Long incidentId) {
+        if (accountId == null || incidentId == null) {
+            return Set.of();
+        }
+        return incidents.findByIdAndCloudAccountIdIn(incidentId, List.of(accountId))
+                .filter(i -> accountId.equals(i.getCloudAccountId()))
+                .map(i -> (Set<String>) new LinkedHashSet<>(summary(i).conditionKeys))
+                .orElse(Set.of());
+    }
     /** The incident's rules, hosts and predefined conditions, for the auto-resolver. */
     Summary summaryOf(XpIncident i) {
         return summary(i);
