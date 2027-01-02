@@ -46,6 +46,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/soc2")
+@PreAuthorize("isAuthenticated()")
 @RequiredArgsConstructor
 public class CompAiController {
 
