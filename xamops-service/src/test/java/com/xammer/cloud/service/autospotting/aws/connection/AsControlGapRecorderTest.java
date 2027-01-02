@@ -113,4 +113,51 @@ class AsControlGapRecorderTest {
         recorder.sync(conn("CONNECTED", true, null), t0);
         assertThat(rows.get(0).getEndedAt()).isEqualTo(rows.get(0).getStartedAt());
     }
+
+    private FeatureConnection failing(String state, Instant failingSince) {
+        FeatureConnection c = conn(state, true, null);
+        c.setCheckFailingSince(failingSince);
+        return c;
+    }
+
+    @Test
+    void theGapStartsAtTheFirstFailedCheckWhileStillConnected() {
+        recorder.sync(failing("CONNECTED", t0), t0);
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).getReason()).isEqualTo("ROLE_MISSING");
+        assertThat(rows.get(0).getStartedAt()).isEqualTo(t0);
+        assertThat(rows.get(0).getEndedAt()).isNull();
+    }
+
+    @Test
+    void reachingRoleMissingKeepsTheGapFromTheFirstFailure() {
+        recorder.sync(failing("CONNECTED", t0), t0);
+        FeatureConnection missing = failing("ROLE_MISSING", t0);
+        missing.setRoleMissingSince(t0.plus(Duration.ofMinutes(30)));
+        recorder.sync(missing, t0.plus(Duration.ofMinutes(30)));
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).getStartedAt()).isEqualTo(t0);
+        assertThat(rows.get(0).getEndedAt()).isNull();
+    }
+
+    @Test
+    void aSuccessBeforeRoleMissingClosesTheGapAtTheSuccessNotAtTheFirstFailure() {
+        recorder.sync(failing("CONNECTED", t0), t0);
+        Instant ok = t0.plus(Duration.ofMinutes(15));
+        recorder.sync(conn("CONNECTED", true, null), ok);
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).getStartedAt()).isEqualTo(t0);
+        assertThat(rows.get(0).getEndedAt()).isEqualTo(ok);
+    }
+
+    @Test
+    void aSuccessThatLeavesPermissionsDeniedSwitchesTheGapAtTheSuccess() {
+        recorder.sync(failing("CONNECTED", t0), t0);
+        Instant ok = t0.plus(Duration.ofMinutes(15));
+        recorder.sync(conn("CONNECTED", false, null), ok);
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0).getEndedAt()).isEqualTo(ok);
+        assertThat(rows.get(1).getReason()).isEqualTo("PERMISSIONS_DENIED");
+        assertThat(rows.get(1).getStartedAt()).isEqualTo(ok);
+    }
 }

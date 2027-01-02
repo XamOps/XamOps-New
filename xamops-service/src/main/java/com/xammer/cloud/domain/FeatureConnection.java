@@ -96,6 +96,10 @@ public class FeatureConnection {
     @Column(name = "role_missing_since")
     private Instant roleMissingSince;
 
+    /** First failed role check of the current run of failures; null while checks pass. Starts the ROLE_MISSING gap. */
+    @Column(name = "check_failing_since")
+    private Instant checkFailingSince;
+
     @Column(name = "last_probe_at")
     private Instant lastProbeAt;
 

@@ -305,11 +305,22 @@ public class AsConnectionService {
         c.setRoleArn(roleArn);
         c.setLastProbeAt(now);
         c.setUpdatedAt(now);
+        String storedBefore = c.getExternalId();
         Assumed assumed = assume(account, c, roleArn);
+        if (assumed == Assumed.OK && c.getExternalId() != null && !c.getExternalId().equals(storedBefore)
+                && storedBefore != null) {
+            // The customer's stack now trusts the rotated ExternalId and the probe adopted it (O-3). No ID in the row.
+            saveWithAudit(c, actor, "AS_ROTATION_PROMOTED", account, "{\"state\":\"" + before + "\"}");
+            resolver.invalidate(account.getId());
+        }
         if (assumed == Assumed.UNAVAILABLE) {
             c.setFailureCode(PROBE_UNAVAILABLE);
             persist(c);
             return c;
+        }
+        if (assumed == Assumed.OK) {
+            // The role works again: the run of failed checks ends here and its gap closes at this check.
+            c.setCheckFailingSince(null);
         }
         Lookup lookup = stacks.find(account, c, roleArn, properties.stackRegion());
         Optional<StackInfo> stack = lookup.stack();
@@ -362,6 +373,10 @@ public class AsConnectionService {
             return c;
         }
         c.setConsecutiveFailures(c.getConsecutiveFailures() + 1);
+        if (c.getCheckFailingSince() == null) {
+            // The control gap starts at the first failed check, not at the third (PD-21a: never overstate).
+            c.setCheckFailingSince(now);
+        }
         c.setFailureCode(ROLE_NOT_ASSUMABLE);
         AsConnectionState target = before;
         if ((before == AsConnectionState.CONNECTED || before == AsConnectionState.STACK_UNREADABLE)
@@ -387,6 +402,7 @@ public class AsConnectionService {
         c.setFailureCode(stack.isPresent() ? STACK_FAILED : STACK_NOT_FOUND);
         c.setState(AsConnectionState.STACK_UNREADABLE.name());
         c.setConsecutiveFailures(0);
+        c.setCheckFailingSince(null);
         if (c.getConnectedAt() == null) {
             c.setConnectedAt(clock.instant());
         }
@@ -432,6 +448,7 @@ public class AsConnectionService {
         String action = before == AsConnectionState.ROLE_MISSING || c.getRoleMissingSince() != null
                 ? "AS_CONNECTION_RESTORED" : "AS_CONNECTION_CONNECTED";
         c.setRoleMissingSince(null);
+        c.setCheckFailingSince(null);
         c.setLastVerifiedAt(now);
         if (c.getConnectedAt() == null) {
             c.setConnectedAt(now);
@@ -603,6 +620,7 @@ public class AsConnectionService {
         c.setConsecutiveFailures(0);
         c.setPendingExpiresAt(null);
         c.setRoleMissingSince(null);
+        c.setCheckFailingSince(null);
         c.setDisconnectedAt(now);
         c.setUpdatedAt(now);
         String details = "{\"from\":\"" + before + "\",\"reason\":" + jsonString(cleanReason) + "}";
@@ -814,6 +832,7 @@ public class AsConnectionService {
         c.setConsecutiveFailures(0);
         c.setFailureCode(null);
         c.setRoleMissingSince(null);
+        c.setCheckFailingSince(null);
         c.setLastProbeAt(null);
         c.setRoleName(properties.fullRoleName());
         c.setUpdatedAt(now);

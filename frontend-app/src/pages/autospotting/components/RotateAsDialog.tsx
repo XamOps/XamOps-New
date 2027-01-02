@@ -32,7 +32,7 @@ export const ROTATE_AS_COPY = {
   expiresLabel: 'Use it before',
   secretNote: 'This value is a secret and is shown once. Do not share this page. Closing this screen removes it from the page.',
   oldStops:
-    'The current ExternalId stops working as soon as the stack is updated. XamOps cannot change groups between the stack update and its next check, which promotes the new value. Use Check now to make that happen sooner.',
+    'The current ExternalId stops working as soon as the stack is updated. XamOps then switches to the new one on its own, so changes to groups keep working. The next check makes the switch permanent. Use Check now to do it sooner.',
   failed: 'Request failed. Try again.',
   notAvailable: 'There is no AutoSpotting connection to rotate for this account.',
 } as const;

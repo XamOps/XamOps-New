@@ -31,7 +31,9 @@ import software.amazon.awssdk.services.servicequotas.ServiceQuotasClient;
 import software.amazon.awssdk.services.sts.StsClient;
 import software.amazon.awssdk.services.sts.auth.StsAssumeRoleCredentialsProvider;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -308,6 +310,8 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         String roleArn = account.getRoleArn();
         String externalId = account.getExternalId();
         String sessionName = AwsSessionPolicies.SESSION_NAME;
+        String fallbackExternalId = null;
+        Instant fallbackExpires = null;
         if (mode == AwsSessionPolicies.Mode.WRITE && identityResolver != null) {
             // The resolver picks the role that signs writes: the read-write role, or the AutoSpotting role.
             // It throws the read-only refusal for an identity that may not write (design 5.3).
@@ -315,6 +319,8 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
             roleArn = write.roleArn();
             externalId = write.externalId();
             sessionName = write.sessionName();
+            fallbackExternalId = write.fallbackExternalId();
+            fallbackExpires = write.fallbackExpiresAt();
             if (externalId == null || externalId.isBlank()) {
                 throw com.xammer.cloud.service.autospotting.AutoSpottingBlockedException.connectionNotVerified();
             }
@@ -325,20 +331,36 @@ public class AwsAutoSpottingClientFactory implements AwsViewSource, AwsMutatingS
         String finalRole = roleArn;
         String finalExternalId = externalId;
         String finalSession = sessionName;
+        String fallbackId = fallbackExternalId;
+        Instant fallbackExpiresAt = fallbackExpires;
         String policy = new AwsSessionPolicies(roleArn).serialize(mode);
-        // The role ARN is part of the key so a role change never reuses a provider.
-        String key = account.getAwsAccountId() + ":" + mode + ":" + roleArn;
-        return credentialsCache.get(key, k -> StsAssumeRoleCredentialsProvider.builder()
+        // The role ARN is part of the key so a role change never reuses a provider; a rotation fallback has its own.
+        String key = account.getAwsAccountId() + ":" + mode + ":" + roleArn + (fallbackId != null
+                ? ":rotating:" + Integer.toHexString(fallbackId.hashCode()) + ":" + fallbackExpiresAt.getEpochSecond()
+                : "");
+        return credentialsCache.get(key, k -> {
+            StsAssumeRoleCredentialsProvider stored = assumeProvider(finalRole, finalSession, policy, finalExternalId);
+            if (fallbackId == null) {
+                return stored;
+            }
+            return new RotationFallbackCredentialsProvider(stored,
+                    assumeProvider(finalRole, finalSession, policy, fallbackId), fallbackExpiresAt, Clock.systemUTC());
+        });
+    }
+
+    private StsAssumeRoleCredentialsProvider assumeProvider(String role, String session, String policy,
+                                                            String externalId) {
+        return StsAssumeRoleCredentialsProvider.builder()
                 .stsClient(stsClient)
                 .refreshRequest(req -> {
-                    req.roleArn(finalRole)
-                            .roleSessionName(finalSession)
+                    req.roleArn(role)
+                            .roleSessionName(session)
                             .policy(policy);
-                    if (finalExternalId != null && !finalExternalId.isBlank()) {
-                        req.externalId(finalExternalId);
+                    if (externalId != null && !externalId.isBlank()) {
+                        req.externalId(externalId);
                     }
                 })
-                .build());
+                .build();
     }
 
     /**
